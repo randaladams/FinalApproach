@@ -67,7 +67,7 @@
     var world = this.world = this.getWorld(o.ap);
     if (this.R.world !== world) this.R.setWorld(world);
     var wx = this.wx = FA.WEATHER[o.wx], tm = this.tm = FA.TIMES[o.tm];
-    var rnd = this.rnd = FA.rng((Date.now() & 0xffff) + o.ap * 31);
+    var rnd = this.rnd = FA.rng(Math.floor(Math.random() * 1e9));
     this.env = this.computeEnv(wx, tm, world, rnd);
     this.env.wind = [0, 0, 0];
     this.R.setWeather(wx, this.env, rnd);
@@ -101,10 +101,13 @@
       P.reset({ pos: [p[0], rw.elev + 1.35, p[1]], hdg: landHdg, speed: 0, onGround: true, gear: true, flaps: rw.surface === 'asphalt' ? 0 : 1, throttle: 0 });
     } else if (o.start === 'final') {
       var Dd = FA.APPROACH_DIST[FA.Save.data.settings.approachDist] || 3704;
-      p = world.toWorld(rw, s * (-rw.len / 2 + aim - Dd), 0);
-      y = rw.elev + 1.35 + Dd * Math.tan(3 * D) + climbOver;
+      // a little randomness: off the centerline, a bit high or low, angled, faster or slower
+      var latOff = (rnd() * 2 - 1) * Dd * 0.02, vOff = (rnd() * 2 - 1) * Dd * Math.tan(0.35 * D);
+      p = world.toWorld(rw, s * (-rw.len / 2 + aim - Dd), latOff);
+      y = rw.elev + 1.35 + Dd * Math.tan(3 * D) + vOff + climbOver;
       y = Math.max(y, world.groundAt(p[0], p[1]) + 50);
-      P.reset({ pos: [p[0], y, p[1]], hdg: landHdg, pitch: 1, speed: 36, vs: -36 * Math.tan(3 * D), gear: true, flaps: 1, throttle: 0.36 });
+      var spd0 = 36 + (rnd() * 2 - 1) * 2.5;
+      P.reset({ pos: [p[0], y, p[1]], hdg: (landHdg + (rnd() * 2 - 1) * 4 + 360) % 360, pitch: 1, speed: spd0, vs: -spd0 * Math.tan(3 * D), gear: true, flaps: 1, throttle: 0.36 });
     } else {
       var off = 7000, ang = (landHdg + 180 + 25) % 360, hvv = FA.hdgVec(ang), th = world.toWorld(rw, s * (-rw.len / 2), 0);
       p = [th[0] + hvv[0] * off, th[1] + hvv[1] * off];
@@ -398,6 +401,7 @@
       if (Object.keys(st.airports).length >= 5) this.award('globetrotter');
       if (rw.surface !== 'asphalt') this.award('bush_pilot');
       if (f.liftoffRunway && f.liftoffRunway !== rw) this.award('hopper');
+      if (f.tngRw === rw) { this.award('circuit'); this.circuitT = this.time; f.tngRw = null; }
       this.toast('Touchdown · ' + Math.round(fpm) + ' fpm', 'Grade ' + L.grade + ' · ' + this.offsetText(L.offset) + ' · score ' + sc, 'land');
     } else {
       L.grade = '—'; L.score = 0;
@@ -471,12 +475,19 @@
         }
       } else if (P.agl * FA.FT > 600) f.callouts = {};
     }
+    // go-around: below 200 ft on an approach, then climb back above 500 ft without touching down
+    if (!P.onGround) {
+      var tg = this.target;
+      if (tg && tg.gs !== undefined && tg.dist < 4000 && P.agl < 61 && P.vel[1] < 0 && P.gearPos > 0.5) f.gaArm = this.time;
+      if (f.gaArm && P.agl > 152 && P.vel[1] > 0 && f.lastTouch < f.gaArm) { this.award('go_around'); this.goAroundT = this.time; f.gaArm = null; }
+    }
+    if (f.gaArm && P.onGround) f.gaArm = null;
     if (this.callout) { this.callout.t -= dt; if (this.callout.t <= 0) this.callout = null; }
     // rollout after a landing
     if (f.landing && f.rollout) {
       if (!P.onGround) {
         if (P.agl > 15 && this.time - f.lastTouch > 2) {
-          if (f.landing.onRunway) this.award('touch_go');
+          if (f.landing.onRunway) { this.award('touch_go'); f.tngRw = f.landing.rw; }
           f.landing = null; f.rollout = null; f.liftoffRunway = null;
           var rr = W.runwayAt(P.pos[0], P.pos[2]);
           f.firstFlightDone = true;

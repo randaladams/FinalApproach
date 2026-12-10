@@ -1,6 +1,6 @@
 'use strict';
 // All sounds are synthesized with WebAudio (no audio files).
-FA.Audio = function () { this.ctx = null; this.vols = { engine: 0.7, env: 0.7, fx: 0.7, radio: 0.8 }; this.active = false; };
+FA.Audio = function () { this.ctx = null; this.vols = { engine: 0.7, env: 0.7, fx: 0.7, radio: 0.25 }; this.active = false; };
 FA.Audio.prototype = {
   init: function () {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
@@ -32,7 +32,7 @@ FA.Audio.prototype = {
     // wind
     this.wind = this.loopNoise('bandpass', 400, 0.8);
     // rain
-    this.rain = this.loopNoise('highpass', 1800, 0.5);
+    this.rain = this.loopNoise('bandpass', 1000, 0.35);
     // stall / warning horn
     this.horn = c.createOscillator(); this.horn.type = 'square'; this.horn.frequency.value = 430;
     this.hornGain = c.createGain(); this.hornGain.gain.value = 0;
@@ -48,7 +48,7 @@ FA.Audio.prototype = {
   },
   // settings: volEngine / volEnv / volFx, each 0..10
   setVolumes: function (st) {
-    this.vols = { engine: st.volEngine / 10, env: st.volEnv / 10, fx: st.volFx / 10, radio: (st.volRadio === undefined ? 8 : st.volRadio) / 10 };
+    this.vols = { engine: st.volEngine / 10, env: st.volEnv / 10, fx: st.volFx / 10, radio: Math.pow((st.volRadio === undefined ? 6 : st.volRadio) / 10, 2) * 0.7 }; // radio: gentle curve, 1 is a whisper
     if (this.bus) for (var b in this.vols) this.bus[b].gain.value = this.vols[b];
   },
   set: function (param, value, tc) {
@@ -67,7 +67,7 @@ FA.Audio.prototype = {
     var w = FA.clamp(s.ias / 75, 0, 1.4);
     this.set(this.wind.f.frequency, 250 + s.ias * 14);
     this.set(this.wind.g.gain, on * w * w * (s.cockpit ? 0.12 : 0.22));
-    this.set(this.rain.g.gain, on * s.precip * (s.cockpit ? 0.09 : 0.05));
+    this.set(this.rain.g.gain, on * s.precip * (s.cockpit ? 0.045 : 0.022));
     this.set(this.hornGain.gain, on && s.horn ? 0.05 : 0, 0.02);
   },
   silence: function () { this.update({ active: false, rpm: 0, ias: 0, precip: 0, horn: false }); },
@@ -97,6 +97,6 @@ FA.Audio.prototype = {
   click: function () { this.tone(720, 0.05, 0.08, 'triangle'); },
   move: function () { this.tone(520, 0.035, 0.05, 'triangle'); },
   beep: function () { this.tone(1000, 0.08, 0.07, 'square'); },
-  radioClick: function () { this.burst('bandpass', 2300, 1.2, 0.11, 0.22, 0.005, 'radio'); },
+  radioClick: function () { this.burst('bandpass', 2300, 1.2, 0.1, 0.12, 0.005, 'radio'); },
   motor: function () { this.tone(140, 0.7, 0.04, 'sawtooth'); }
 };

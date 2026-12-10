@@ -2,7 +2,7 @@
 
 A flight simulator for the **Amazon Fire TV Stick 4K** (Fire OS 6), played with the standard Fire TV remote.
 
-Take off, fly and land a light single-engine plane at five airports with different terrain, weather and times of day, and unlock 24 achievements.
+Take off, fly and land a light single-engine plane at five airports with different terrain, weather and times of day, and unlock 26 achievements.
 
 ## Install on your Fire TV
 
@@ -49,7 +49,7 @@ A Fire TV game controller also works: A = Select, B = Back, X = gear, Y = camera
 - **Tower radio:** a friendly tower controller talks to you with clearances, live wind and weather, approach tips, landing reactions and some small talk, plus a welcome on the main menu. The voice is pre-recorded with the open-source Kokoro voice model (`tools/make_voice.py`, phrases in `js/radio_phrases.js`), built into the app, and played through a radio filter. Calls are captioned on screen. Turn it off or change its volume in Settings. The feature lives in `js/radio*.js`; the version before it is on the `pre-tower-voice` branch.
 - **Landing help:** glide path lights (two white and two red means you're on the right descent path), an approach guide on the HUD, altitude call-outs, and stall / gear / pull-up warnings.
 - **Landing report:** grades A to F on touchdown rate, centerline, touchdown point, bank angle and speed.
-- **24 achievements** in four groups: Flying, Landings, Weather and Explorer. They are saved on the device.
+- **26 achievements** in four groups: Flying, Landings, Weather and Explorer. They are saved on the device.
 
 ## How it's built
 

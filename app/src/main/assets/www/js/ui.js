@@ -337,7 +337,7 @@ FA.pitchUpKey = function () { return FA.Save.data.settings.pitchMode === 'pilot'
           'Shows rings along the ideal descent to the runway. Fly through them: the next ring is amber, rings you make turn green, misses turn red.'],
         ['TOWER RADIO', function () { return S.radio !== false ? 'On' : 'Off'; }, function () { S.radio = S.radio === false; if (!S.radio && FA.radio) FA.radio.silence(); },
           'A friendly tower controller talks to you during the flight: clearances, wind, weather, tips and a little small talk. Calls are also shown as captions.'],
-        ['TOWER RADIO VOLUME', function () { return (S.volRadio === undefined ? 8 : S.volRadio) + ' / 10'; }, function (d) { S.volRadio = FA.clamp((S.volRadio === undefined ? 8 : S.volRadio) + d, 0, 10); self.A.setVolumes(S); self.A.radioClick(); },
+        ['TOWER RADIO VOLUME', function () { return (S.volRadio === undefined ? 6 : S.volRadio) + ' / 10'; }, function (d) { S.volRadio = FA.clamp((S.volRadio === undefined ? 6 : S.volRadio) + d, 0, 10); self.A.setVolumes(S); self.A.radioClick(); },
           'Volume of the tower voice and radio clicks. At 0 you still get the captions.'],
         ['LIGHTNING', function () { return S.lightning === 'off' ? 'Off' : 'On'; }, function () { S.lightning = S.lightning === 'off' ? 'soft' : 'off'; },
           'In thunderstorms, lightning bolts appear out in the sky (the screen does not flash). Turn them off if you prefer; you will still hear the thunder.']

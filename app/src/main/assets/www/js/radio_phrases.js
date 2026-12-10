@@ -48,6 +48,8 @@ FA.RADIO_PHRASES = {
   land_D1: "Well, you're down.", land_D2: 'Firm one there. Everybody still has their teeth?',
   land_F1: 'That one rattled the windows up here.',
   rings_all: 'And right through every ring!',
+  goaround_1: 'Going around, no problem. Come on back and try again.', goaround_2: 'Go around, no worries. Better safe than sorry.',
+  circuit: 'Nice circuit! That is how the pros practice.',
   brake_1: 'Tap Select to brake when ready.', brake_2: "Brake when you're ready.", brake_3: 'Turn off when able.',
   offfield: "Uh, that's not exactly a runway. But we'll take it.",
   tng_1: 'Nice touch and go! Go around and try another.', tng_2: 'Touch and go, nice. Come on around for another one.',

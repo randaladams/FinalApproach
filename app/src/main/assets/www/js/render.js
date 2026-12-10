@@ -370,17 +370,19 @@
         this.drawLit(this.planeMesh.prop);
         // shadow
         if (pl.agl < 160 && pl.shadowY !== undefined) {
-          var fh = V.norm([pl.f[0], 0, pl.f[2]]), rh = [-fh[2], 0, fh[0]], sy = pl.shadowY + 0.25, a = 0.45 * (1 - pl.agl / 160);
-          var c0 = V.madd(V.madd([pl.pos[0], sy, pl.pos[2]], fh, 4.5), rh, -5.6), c1 = V.madd(V.madd([pl.pos[0], sy, pl.pos[2]], fh, 4.5), rh, 5.6);
-          var c2 = V.madd(V.madd([pl.pos[0], sy, pl.pos[2]], fh, -4.5), rh, 5.6), c3 = V.madd(V.madd([pl.pos[0], sy, pl.pos[2]], fh, -4.5), rh, -5.6);
-          var sd = new Float32Array([].concat(c0, [0, 1, 0, 0, 0, 0], c1, [0, 1, 0, 0, 0, 0], c2, [0, 1, 0, 0, 0, 0], c0, [0, 1, 0, 0, 0, 0], c2, [0, 1, 0, 0, 0, 0], c3, [0, 1, 0, 0, 0, 0]));
-          gl.bindBuffer(gl.ARRAY_BUFFER, this.dynBuf); gl.bufferData(gl.ARRAY_BUFFER, sd, gl.DYNAMIC_DRAW);
-          gl.uniformMatrix4fv(p.u.uM, false, I); gl.uniform1f(p.u.uUnlit, 1); gl.uniform1f(p.u.uAlpha, a);
-          gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+          // shadow = the plane itself flattened straight down onto the ground (same shape as the plane)
+          var a = 0.5 * (1 - pl.agl / 160) * (env.night ? 0.4 : 1);
+          var F = M4.identity(); F[5] = 0; F[13] = pl.shadowY + 0.12;
+          gl.uniform1f(p.u.uUnlit, 1); gl.uniform1f(p.u.uAlpha, a);
+          gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+          // depth test LESS + depth writes: where parts overlap the shadow is drawn once (no darker patches)
+          gl.depthFunc(gl.LESS); gl.depthMask(true);
           gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-6, -30);
-          this.drawLit({ buf: this.dynBuf, count: 6 });
-          gl.disable(gl.POLYGON_OFFSET_FILL);
-          gl.depthMask(true); gl.disable(gl.BLEND); gl.uniform1f(p.u.uUnlit, 0); gl.uniform1f(p.u.uAlpha, 1);
+          gl.uniformMatrix4fv(p.u.uM, false, M4.mul(F, M));
+          this.drawShadow(this.planeMesh.body);
+          if (pl.gearPos > 0.5) { gl.uniformMatrix4fv(p.u.uM, false, M4.mul(F, M)); this.drawShadow(this.planeMesh.gear); }
+          gl.disable(gl.POLYGON_OFFSET_FILL); gl.depthFunc(gl.LEQUAL);
+          gl.disable(gl.BLEND); gl.uniform1f(p.u.uUnlit, 0); gl.uniform1f(p.u.uAlpha, 1);
         }
       }
       // ---- water ----
@@ -490,6 +492,17 @@
 
     translateScale: function (tr, sc) {
       return new Float32Array([sc[0], 0, 0, 0, 0, sc[1], 0, 0, 0, 0, sc[2], 0, tr[0], tr[1], tr[2], 1]);
+    },
+
+    // shadow pass: geometry with a black color (reuses the lit program in unlit mode)
+    drawShadow: function (m) {
+      var gl = this.gl, p = this.P.lit;
+      gl.bindBuffer(gl.ARRAY_BUFFER, m.buf);
+      gl.enableVertexAttribArray(p.a.aPos); gl.vertexAttribPointer(p.a.aPos, 3, gl.FLOAT, false, 36, 0);
+      gl.disableVertexAttribArray(p.a.aCol); gl.vertexAttrib3f(p.a.aCol, 0.02, 0.03, 0.03);
+      if (p.a.aNrm !== undefined) { gl.disableVertexAttribArray(p.a.aNrm); gl.vertexAttrib3f(p.a.aNrm, 0, 1, 0); }
+      gl.drawArrays(gl.TRIANGLES, 0, m.count);
+      gl.disableVertexAttribArray(p.a.aPos);
     },
 
     drawLit: function (m, indexed) {

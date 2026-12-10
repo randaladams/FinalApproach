@@ -95,6 +95,8 @@ FA.ACHIEVEMENTS = [
   { id: 'on_numbers', cat: 'Landings', name: 'On the Numbers', desc: 'Touch down within 100 ft of the aiming point', icon: 'target' },
   { id: 'touch_go', cat: 'Landings', name: 'Touch and Go', desc: 'Land and take off again without stopping', icon: 'loop' },
   { id: 'full_stop', cat: 'Landings', name: 'Full Stop', desc: 'Land and stop on the runway', icon: 'stop' },
+  { id: 'go_around', cat: 'Landings', name: 'Go Around', desc: 'Abort a landing below 200 ft and climb back above 500 ft', icon: 'up' },
+  { id: 'circuit', cat: 'Landings', name: 'Round Trip', desc: 'Touch and go, fly back around and land on the same runway', icon: 'loop' },
 
   { id: 'rain', cat: 'Weather', name: 'Singing in the Rain', desc: 'Land safely in rain', icon: 'drop' },
   { id: 'crosswind', cat: 'Weather', name: 'Crosswind Champion', desc: 'Land with a 10+ kt crosswind', icon: 'wind' },

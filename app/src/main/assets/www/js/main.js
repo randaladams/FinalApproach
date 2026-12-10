@@ -91,7 +91,7 @@
       else if (hudWasOn) { H.clear(); hudWasOn = false; }
       var P = G.plane;
       A.update({ active: G.mode === 'flight' && !G.flight.crashed, rpm: P.engine, ias: P.ias, cockpit: G.camMode === 1,
-        precip: G.wx.precip ? (G.wx.id === 'storm' ? 1 : 0.6) : 0, horn: !!G.hornOn });
+        precip: G.wx.precip === 'snow' ? 0.12 : G.wx.precip ? (G.wx.id === 'storm' ? 1 : 0.6) : 0, horn: !!G.hornOn });
     } catch (e) { FA.fatal(e); G.active = false; }
   }
   U.show('main');

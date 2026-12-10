@@ -33,7 +33,7 @@
 
   Radio.prototype = {
     enabled: function () { return FA.Save.data.settings.radio !== false; },
-    volume: function () { var v = FA.Save.data.settings.volRadio; return (v === undefined ? 8 : v) / 10; },
+    volume: function () { var v = FA.Save.data.settings.volRadio; return (v === undefined ? 6 : v) / 10; },
 
     // decode the bundled voice once the audio system is running
     loadVoice: function () {
@@ -74,7 +74,7 @@
       var c = this.A.ctx, vol = this.volume(), info = FA.RADIO_AUDIO;
       if (!c || !this.buffer || vol <= 0) return; // caption only
       // radio sound: band-limited, slightly overdriven, with a little static underneath
-      var out = c.createGain(); out.gain.value = 1.5;
+      var out = c.createGain(); out.gain.value = 0.55;
       var hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 320;
       var lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3300;
       var sh = c.createWaveShaper(), curve = new Float32Array(256);
@@ -136,7 +136,7 @@
         var h = new Date().getHours();
         clips = [h >= 5 && h < 12 ? 'app_morning' : h < 17 && h >= 12 ? 'app_afternoon' : h >= 17 && h < 23 ? 'app_evening' : 'app_late', pick(['app_tail_1', 'app_tail_2', 'app_tail_3'])];
       }
-      var g = c.createGain(); g.gain.value = 0.9; g.connect(this.A.bus.radio);
+      var g = c.createGain(); g.gain.value = 0.5; g.connect(this.A.bus.radio);
       var t = c.currentTime + 0.5, info = FA.RADIO_AUDIO, srcs = [];
       clips.forEach(function (id) {
         var cl = info.clips[id]; if (!cl) return;
@@ -187,7 +187,7 @@
         this.stopWelcome(); this.welcomed = true;
         this.f = f; this.queue = []; this.stop(); this.caption = null;
         this.s = S = { t: 0, intro: false, cleared: G.opts.start === 'final', tookOff: false, gearNag: false, high: 0, low: 0, saidHigh: false, saidLow: false,
-          lastLanding: null, crash: false, chatT: 75 + Math.random() * 50, chats: 0, stallT: -99, lowPass: null, far: false, bolt: false, gearShort: false, sinceTO: 0 };
+          gaT: G.goAroundT, cT: G.circuitT, lastLanding: null, crash: false, chatT: 75 + Math.random() * 50, chats: 0, stallT: -99, lowPass: null, far: false, bolt: false, gearShort: false, sinceTO: 0 };
       }
       if (G.mode !== 'flight' && !f.crashed) return;
       S.t += dt;
@@ -247,6 +247,8 @@
           this.post(msg);
         }
       }
+      if (G.goAroundT !== S.gaT) { S.gaT = G.goAroundT; S.cleared = false; this.post([pick(['goaround_1', 'goaround_2'])]); }
+      if (G.circuitT !== S.cT) { S.cT = G.circuitT; this.post(['circuit']); }
       if (S.lastLanding && !f.landing && !P.onGround) { S.lastLanding = null; S.cleared = false; S.tookOff = true; S.sinceTO = 0; this.post([pick(['tng_1', 'tng_2'])]); }
       // low pass
       var rh = !P.onGround && G.world.runwayAt(P.pos[0], P.pos[2]);
