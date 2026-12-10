@@ -36,7 +36,7 @@ public class MainActivity extends Activity {
 
         web = new WebView(this);
         web.setBackgroundColor(0xFF0A1424);
-        web.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        // (no extra hardware layer: it made the WebGL view flicker after returning from the home screen)
         web.setFocusable(false);
         web.setFocusableInTouchMode(false);
 
@@ -156,7 +156,10 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         hideSystemUi();
-        if (web != null) web.onResume();
+        if (web != null) {
+            web.onResume();
+            web.evaluateJavascript("window.FA_resume&&FA_resume()", null);
+        }
     }
 
     @Override

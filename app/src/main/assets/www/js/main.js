@@ -37,6 +37,9 @@
     R.resize(rw, rh);
   }
   FA.onQuality = layout;
+  // coming back from the Fire TV home screen: re-measure the screen, rebuild the ground around the plane
+  window.FA_resume = function () { layout(); };
+  R.onRestored = function () { layout(); if (G.active && G.world) G.world.tiles.prebuild({ pos: G.plane.pos, f: G.plane.f }, 20000); };
   window.addEventListener('resize', layout);
   layout();
 

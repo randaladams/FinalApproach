@@ -549,6 +549,7 @@ FA.MeshBuilder.prototype = {
       }
       t.H = null; t.ready = true; t.queued = false;
     },
+    reset: function () { this.map = {}; this.queue = []; this.building = null; this.count = 0; },
     // free tiles that haven't been drawn for a while
     trim: function (gl) {
       if (this.count < 420) return;

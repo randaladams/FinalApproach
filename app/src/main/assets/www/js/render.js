@@ -64,9 +64,19 @@
       canvas.getContext('experimental-webgl', { antialias: false, alpha: false });
     if (!gl) throw new Error('WebGL is not available on this device.');
     this.gl = gl; this.canvas = canvas;
+    // The Fire TV can take the graphics away when you press Home. Keep the context restorable and
+    // rebuild everything when it comes back, instead of drawing with dead resources (which flickers).
+    var self = this;
+    canvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); self.lost = true; }, false);
+    canvas.addEventListener('webglcontextrestored', function () { self.restore(); }, false);
+    this.initResources();
+  }
+
+  Renderer.prototype.initResources = function () {
+    var gl = this.gl, k, i;
     this.aniso = gl.getExtension('EXT_texture_filter_anisotropic') || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');
     this.P = {};
-    for (var k in { lit: 1, tex: 1, spr: 1, sky: 1, line: 1 }) this.P[k] = this.program(SRC[k + 'V'], SRC[k + 'F']);
+    for (k in { lit: 1, tex: 1, spr: 1, sky: 1, line: 1 }) this.P[k] = this.program(SRC[k + 'V'], SRC[k + 'F']);
     this.skyBuf = this.buffer(new Float32Array([-1, -1, 3, -1, -1, 3]));
     this.glowTex = this.makeGlowTexture();
     this.puffTex = this.makePuffTexture();
@@ -77,16 +87,28 @@
     this.planeInfo = plane;
     // index buffer for up to 4000 quads (sprites)
     var idx = new Uint16Array(4000 * 6);
-    for (var i = 0; i < 4000; i++) { idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6); }
+    for (i = 0; i < 4000; i++) { idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6); }
     this.quadIdx = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.quadIdx); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
     this.sprBuf = gl.createBuffer();
     this.lineBuf = gl.createBuffer();
     this.dynBuf = gl.createBuffer();
     this.ringBuf = gl.createBuffer(); this.ringCount = 0;
-    this.flash = 0;
-  }
+    this.flash = this.flash || 0;
+  };
 
-  Renderer.prototype = {
+  Renderer.prototype.restore = function () {
+    this.initResources();
+    var w = this.world;
+    if (w) {
+      w.tiles.reset();                       // tile meshes lived on the GPU: rebuild them
+      this.world = null; this.setWorld(w);
+      if (this.lastWeather) this.setWeather.apply(this, this.lastWeather);
+    }
+    this.lost = false;
+    if (this.onRestored) this.onRestored();
+  };
+
+  var RP = {
     program: function (vs, fs) {
       var gl = this.gl;
       function sh(type, src) {
@@ -249,6 +271,7 @@
     },
 
     setWeather: function (wx, env, rnd) {
+      this.lastWeather = [wx, env, rnd];
       // clouds: clusters of puffs
       var puffs = this.puffs = [], W = this.world, base = env.cloudBase;
       this.puffCenter = null;
@@ -278,6 +301,7 @@
     },
 
     render: function (cam, sc, env, dt) {
+      if (this.lost || this.gl.isContextLost()) return;
       var gl = this.gl, W = this.world, P = this.P;
       var w = this.canvas.width, h = this.canvas.height, asp = w / h;
       var proj = M4.perspective(cam.fov, asp, cam.near, 45000);
@@ -595,5 +619,6 @@
     }
   };
 
+  for (var key in RP) Renderer.prototype[key] = RP[key];
   FA.Renderer = Renderer;
 })();
