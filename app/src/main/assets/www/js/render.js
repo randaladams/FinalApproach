@@ -255,7 +255,7 @@
       // precipitation particles around the camera
       this.precip = wx.precip;
       this.drops = [];
-      var count = wx.precip === 'snow' ? 1400 : (wx.id === 'storm' ? 1600 : 1100);
+      var count = wx.precip === 'snow' ? 1200 : (wx.id === 'storm' ? 1000 : 900);
       if (!wx.precip) count = 0;
       for (i = 0; i < count; i++) this.drops.push([(rnd() * 2 - 1) * 60, (rnd() * 2 - 1) * 40, (rnd() * 2 - 1) * 60, rnd()]);
       this.dropArr = new Float32Array(count * 2 * 7);
@@ -285,7 +285,10 @@
         fogDen = FA.lerp(fogDen, 1 / 35, whiteout);
         fogCol = V.lerp(fogCol, env.cloudCol, whiteout);
       }
-      this.whiteout = whiteout;
+      // ease in/out of clouds instead of jumping frame to frame
+      if (this.whiteSm === undefined) this.whiteSm = whiteout;
+      this.whiteSm += (whiteout - this.whiteSm) * Math.min(1, (dt || 0) * 3);
+      this.whiteout = whiteout = this.whiteSm;
       gl.clearColor(fogCol[0], fogCol[1], fogCol[2], 1);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
@@ -313,7 +316,7 @@
       gl.uniform3fv(p.u.uSunDir, env.sunDir); gl.uniform3fv(p.u.uSunCol, env.sunCol);
       gl.uniform3fv(p.u.uSkyAmb, env.skyAmb); gl.uniform3fv(p.u.uGndAmb, env.gndAmb);
       gl.uniform3fv(p.u.uFogCol, fogCol); gl.uniform1f(p.u.uFogDen, fogDen); gl.uniform3fv(p.u.uCam, cam.pos);
-      gl.uniform1f(p.u.uFlash, flash * 0.5); gl.uniform1f(p.u.uAlpha, 1); gl.uniform1f(p.u.uSpec, 0); gl.uniform1f(p.u.uUnlit, 0);
+      gl.uniform1f(p.u.uFlash, flash * 0.35); gl.uniform1f(p.u.uAlpha, 1); gl.uniform1f(p.u.uSpec, 0); gl.uniform1f(p.u.uUnlit, 0);
       gl.uniform4fv(p.u.uLand, sc.landLight ? sc.landLight.pos.concat([sc.landLight.k]) : [0, 0, 0, 0]);
       gl.uniform3fv(p.u.uLandDir, sc.landLight ? sc.landLight.dir : [0, -1, 0]);
       var I = M4.identity();
@@ -493,18 +496,20 @@
       var gl = this.gl, l = this.P.line, snow = this.precip === 'snow';
       var fall = snow ? [env.wind[0] * 0.6, -1.6, env.wind[2] * 0.6] : [env.wind[0] * 0.3, -9.5, env.wind[2] * 0.3];
       var pv = sc.plane ? sc.plane.vel : [0, 0, 0], rel = V.sub(fall, pv), arr = this.dropArr, k = 0, t = performance.now() / 1000;
-      var col = snow ? [0.95, 0.96, 1.0, 0.85] : [0.78, 0.83, 0.90, 0.55];
+      var col = snow ? [0.95, 0.96, 1.0, 0.8] : [0.78, 0.83, 0.90, 0.38];
       if (env.night) col = snow ? [0.55, 0.58, 0.65, 0.7] : [0.45, 0.5, 0.58, 0.3];
-      var streak = snow ? 0 : 0.045;
+      var rl = V.len(rel), streak = snow ? 0 : Math.min(0.045, 1.0 / Math.max(rl, 1)); // streaks at most 1 m long
       for (var i = 0; i < this.drops.length; i++) {
         var d = this.drops[i];
         d[0] += rel[0] * dt; d[1] += rel[1] * dt; d[2] += rel[2] * dt;
         if (snow) { d[0] += Math.sin(t * 1.3 + d[3] * 20) * dt * 0.8; d[2] += Math.cos(t * 1.1 + d[3] * 17) * dt * 0.8; }
         for (var a = 0; a < 3; a++) { var lim = a === 1 ? 40 : 60; if (d[a] > lim) d[a] -= lim * 2; else if (d[a] < -lim) d[a] += lim * 2; }
         var x = cam.pos[0] + d[0], y = cam.pos[1] + d[1], z = cam.pos[2] + d[2];
-        arr[k++] = x; arr[k++] = y; arr[k++] = z; arr[k++] = col[0]; arr[k++] = col[1]; arr[k++] = col[2]; arr[k++] = col[3];
+        // drops right next to the camera would smear across the whole screen: hide them
+        var near = d[0] * d[0] + d[1] * d[1] + d[2] * d[2] < 36 ? 0 : 1;
+        arr[k++] = x; arr[k++] = y; arr[k++] = z; arr[k++] = col[0]; arr[k++] = col[1]; arr[k++] = col[2]; arr[k++] = col[3] * near;
         arr[k++] = x - rel[0] * streak; arr[k++] = y - rel[1] * streak - (snow ? 0.08 : 0); arr[k++] = z - rel[2] * streak;
-        arr[k++] = col[0]; arr[k++] = col[1]; arr[k++] = col[2]; arr[k++] = snow ? col[3] : 0.05;
+        arr[k++] = col[0]; arr[k++] = col[1]; arr[k++] = col[2]; arr[k++] = (snow ? col[3] : 0.03) * near;
       }
       gl.useProgram(l.p); gl.uniformMatrix4fv(l.u.uVP, false, vp); gl.uniform1f(l.u.uPt, 2.5);
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);

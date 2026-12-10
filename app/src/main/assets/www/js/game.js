@@ -112,7 +112,7 @@
     };
     if (!P.onGround) this.flight.liftoffRunway = null;
     this.toasts = []; this.messages = []; this.smoke = [];
-    this.lightningT = 4 + rnd() * 8; this.R.flash = 0;
+    this.lightningT = 8 + rnd() * 10; this.R.flash = 0; this.flashAge = undefined;
     S.stats.flights++; FA.Save.save();
     this.active = true; this.mode = 'flight';
     var lbl = rw.ident[end];
@@ -214,14 +214,15 @@
     if (this.wx.lightning) {
       this.lightningT -= dt;
       if (this.lightningT < 0) {
-        this.lightningT = 7 + this.rnd() * 12; this.flashSeq = 0.45;
+        // one soft glow per strike (no strobing); can be turned off in Settings
+        this.lightningT = 14 + this.rnd() * 20; this.flashAge = 0;
         this.A.thunder(0.6 + this.rnd() * 2.5, 0.6 + this.rnd() * 0.4);
       }
-      if (this.flashSeq > 0) {
-        this.flashSeq -= dt;
-        var fs = this.flashSeq;
-        this.R.flash = (fs > 0.32 || (fs > 0.12 && fs < 0.22)) ? 0.9 : Math.max(0, this.R.flash - dt * 5);
-      } else this.R.flash = Math.max(0, this.R.flash - dt * 5);
+      if (this.flashAge !== undefined && this.flashAge < 1.5 && FA.Save.data.settings.lightning !== 'off') {
+        this.flashAge += dt;
+        var fa = this.flashAge;
+        this.R.flash = 0.28 * Math.min(1, fa / 0.08) * Math.exp(-Math.max(0, fa - 0.08) * 3.5);
+      } else this.R.flash = Math.max(0, this.R.flash - dt * 2);
     }
     // toasts/messages timers
     this.toasts.forEach(function (q, k) { if (k === 0) q.t -= dt; });
@@ -327,7 +328,7 @@
     f.crashed = true; f.crashT = 0; f.crashInfo = { reason: why };
     P.vel = [0, 0, 0]; P.engine = 0; P.throttle = 0;
     FA.Save.data.stats.crashes++; FA.Save.data.stats.aStreak = 0; FA.Save.save();
-    this.A.crash(); this.R.flash = 0.6;
+    this.A.crash(); this.R.flash = 0.35;
     this.shake = 1.2;
   };
 
@@ -452,7 +453,7 @@
       var gh = W.groundAt(this.camSmooth[0], this.camSmooth[2]) + 2;
       if (this.camSmooth[1] < gh) this.camSmooth[1] = gh;
       var look = V.add(V.add(P.pos, V.scale(P.f, 7)), V.scale(P.u, 1.2));
-      var b = FA.basisLookAt(this.camSmooth, look, V.norm(V.lerp([0, 1, 0], P.u, 0.2)));
+      var b = FA.basisLookAt(this.camSmooth, look, V.norm(V.lerp([0, 1, 0], P.u, 0.08)));
       cam = { pos: this.camSmooth, r: b.r, u: b.u, f: b.f, fov: 55 * D, near: 1.5 };
     } else {
       // tower when near the main runway, otherwise a fly-by camera
@@ -500,12 +501,12 @@
     }
     // aircraft lights
     var showPlane = this.camMode !== 1;
-    if ((env.lightsOn || env.night) && showPlane) {
-      var nav = this.R.planeInfo.navLights, strobe = (this.time % 1.2) < 0.08;
+    if ((env.night || this.tm.id === 'sunset') && showPlane) {
+      var nav = this.R.planeInfo.navLights, strobe = (this.time % 1.5) < 0.06;
       for (i = 0; i < nav.length; i++) {
         var m = nav[i].p, wp = V.add(V.add(V.add(P.pos, V.scale(P.r, m[0])), V.scale(P.u, m[1])), V.scale(P.f, -m[2]));
         lights.push({ p: wp, s: 0.5, c: nav[i].c.concat([1]) });
-        if (strobe && i < 2) lights.push({ p: wp, s: 1.4, c: [2, 2, 2, 1] });
+        if (strobe && i < 2) lights.push({ p: wp, s: 0.6, c: [1.1, 1.1, 1.1, 1] });
       }
     }
     if (this.flight && this.flight.crashed && this.flight.crashT < 5) {

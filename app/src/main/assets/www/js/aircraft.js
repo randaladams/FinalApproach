@@ -136,7 +136,7 @@
       if (this.stalled) pT += this.wingDrop;
       yT = beta * 2.6 * cc;
       // turbulence
-      pT += turb * 0.22 * (Math.sin(t * 1.37 + 0.4) + 0.5 * Math.sin(t * 3.1 + 2.0));
+      pT += turb * 0.12 * (Math.sin(t * 1.37 + 0.4) + 0.5 * Math.sin(t * 3.1 + 2.0));
       qT += turb * 0.08 * (Math.sin(t * 1.11 + 2.5) + 0.5 * Math.sin(t * 2.7 + 0.3));
     }
     this.p += (pT - this.p) * Math.min(1, dt * 6);

@@ -60,7 +60,7 @@ FA.WEATHER = [
   { id: 'rain', name: 'Rain', vis: 7000, wind: [8, 13], gust: 5, turb: 0.35, clouds: 14, layer: 600, precip: 'rain' },
   { id: 'fog', name: 'Fog', vis: 1100, wind: [0, 4], gust: 0, turb: 0.05, clouds: 0, layer: 250, precip: null },
   { id: 'snow', name: 'Snow', vis: 3500, wind: [6, 11], gust: 4, turb: 0.25, clouds: 10, layer: 700, precip: 'snow' },
-  { id: 'storm', name: 'Thunderstorm', vis: 4000, wind: [17, 26], gust: 12, turb: 0.9, clouds: 20, layer: 480, precip: 'rain', lightning: true }
+  { id: 'storm', name: 'Thunderstorm', vis: 4000, wind: [17, 26], gust: 10, turb: 0.55, clouds: 20, layer: 480, precip: 'rain', lightning: true }
 ];
 
 FA.TIMES = [

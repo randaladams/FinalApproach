@@ -7,7 +7,7 @@ FA.Save = {
     return {
       v: 1, ach: {},
       stats: { flights: 0, landings: 0, crashes: 0, softest: null, aStreak: 0, airports: {}, flightTime: 0 },
-      settings: { pitchMode: 'pilot', assist: true, volume: 7, quality: 1, units: 'aviation' }
+      settings: { pitchMode: 'pilot', assist: true, volume: 7, quality: 1, units: 'aviation', lightning: 'soft' }
     };
   },
   load: function () {

@@ -197,7 +197,8 @@
   };
 
   HUD.prototype.warnings = function (x, g, e, t) {
-    var P = g.plane, list = [], blink = (g.time % 0.8) < 0.5;
+    var P = g.plane, raw = [];
+    var list = raw;
     if (!P.onGround && !g.flight.crashed) {
       if (P.stalled || P.ias < P.stallSpeed() * 1.03 && P.agl > 3) list.push(['STALL', RD]);
       var near = t.dist < 2500 && P.gearPos > 0.9;
@@ -206,12 +207,21 @@
       if (P.ias > FA.PLANE.vne) list.push(['OVERSPEED', AM]);
     }
     if (Math.abs(P.pos[0]) > 9200 || Math.abs(P.pos[2]) > 9200) list.push(['LEAVING AREA · TURN BACK', AM]);
-    g.hornOn = list.length > 0 && list[0][0] !== 'LEAVING AREA · TURN BACK' && list[0][0] !== 'OVERSPEED';
+    // steady warnings with hysteresis: must persist 0.3 s to appear, stay 1 s after clearing (no flicker in turbulence)
+    var W = g.warnState = g.warnState || {}, now = g.time, shown = [];
+    raw.forEach(function (w) { var s = W[w[0]] = W[w[0]] || {}; if (!s.since) s.since = now; s.last = now; s.col = w[1]; });
+    Object.keys(W).forEach(function (k) {
+      var s = W[k];
+      if (now - s.last > 1.0) { delete W[k]; return; }
+      if (now - s.since >= 0.3) shown.push([k, s.col]);
+    });
+    list = shown;
+    g.hornOn = list.some(function (w) { return w[0] !== 'LEAVING AREA · TURN BACK' && w[0] !== 'OVERSPEED'; });
+    var pulse = 2.5 + 1.5 * Math.sin(now * 5);
     for (var i = 0; i < list.length; i++) {
-      if (!blink && list[i][1] === RD) continue;
       var w = list[i][0].length * 22 + 50, y = 250 + i * 62;
       panel(x, 640 - w / 2, y, w, 50, 10, 'rgba(10,20,36,0.82)');
-      x.lineWidth = 3; x.strokeStyle = list[i][1]; rr(x, 640 - w / 2, y, w, 50, 10); x.stroke();
+      x.lineWidth = pulse; x.strokeStyle = list[i][1]; rr(x, 640 - w / 2, y, w, 50, 10); x.stroke();
       text(x, list[i][0], 640, y + 35, 'bold 28px ' + SANS, list[i][1], 'center');
     }
   };

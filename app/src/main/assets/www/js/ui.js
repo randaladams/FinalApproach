@@ -324,7 +324,9 @@ FA.pitchUpKey = function () { return FA.Save.data.settings.pitchMode === 'pilot'
         ['SOUND VOLUME', function () { return S.volume + ' / 10'; }, function (d) { S.volume = FA.clamp(S.volume + d, 0, 10); self.A.setVolume(S.volume / 10); },
           'Engine, wind, rain and warnings are all generated live.'],
         ['GRAPHICS', function () { return q[S.quality]; }, function (d) { S.quality = (S.quality + d + 3) % 3; if (FA.onQuality) FA.onQuality(); },
-          'Balanced is smooth on the Fire TV Stick 4K. Try Sharp if it stays smooth, or Performance if it stutters.']
+          'Balanced is smooth on the Fire TV Stick 4K. Try Sharp if it stays smooth, or Performance if it stutters.'],
+        ['LIGHTNING FLASHES', function () { return S.lightning === 'off' ? 'Off' : 'Soft'; }, function () { S.lightning = S.lightning === 'off' ? 'soft' : 'off'; },
+          'In thunderstorms, each lightning strike softly brightens the sky. Turn it off if flashing bothers you; you will still hear the thunder.']
       ];
       s.items = defs.map(function (d) {
         var el = document.createElement('div'); el.className = 'row';
