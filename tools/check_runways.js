@@ -6,9 +6,9 @@ const { chromium } = require('playwright'); const path = require('path');
   await p.goto('file://' + path.resolve(__dirname, '../app/src/main/assets/www/index.html')); await p.waitForTimeout(500);
   const r = await p.evaluate(() => {
     const out = [];
-    FA.AIRPORTS.forEach((ap, ai) => {
-      const W = FA.debug.G.getWorld(ai);
-      W.runways.forEach(rw => {
+    const W = FA.debug.G.getWorld();
+    W.airports.forEach((ap) => {
+      ap.runways.forEach(rw => {
         let worst = -1e9, cnt = 0, tot = 0;
         for (let a = -rw.len / 2 - 20; a <= rw.len / 2 + 20; a += 4) for (let c = -rw.wid / 2 - 3; c <= rw.wid / 2 + 3; c += 2) {
           const q = W.toWorld(rw, a, c), h = W.heightAt(q[0], q[1]) - rw.elev; tot++;

@@ -151,8 +151,9 @@
     ctx: function (G) {
       var t = G.updateTarget(), w = G.windNow || { kt: G.wind.kt, from: G.wind.from };
       var landHdg = t ? t.landHdg : 0, xw = Math.sin((w.from - landHdg) * D) * w.kt;
-      return { G: G, t: t, w: w, ap: G.world.ap.id, xw: Math.abs(xw), xwSide: xw > 0 ? 'right' : 'left',
-        wx: G.wx, tm: G.tm.id, biome: G.world.biome, miles: t ? FA.clamp(Math.round(t.dist / 1852), 1, 9) : 1,
+      var here = G.here();
+      return { G: G, t: t, w: w, ap: (t && t.rw.airport ? t.rw.airport : here).id, here: here, xw: Math.abs(xw), xwSide: xw > 0 ? 'right' : 'left',
+        wx: G.wx, tm: G.tm.id, biome: G.world.biomeAt(G.plane.pos[0], G.plane.pos[2]), miles: t ? FA.clamp(Math.round(t.dist / 1852), 1, 9) : 1,
         dir: t ? Math.round(((t.brg % 360) + 360) % 360 / 45) % 8 : 0 };
     },
     wind: function (c) {
@@ -177,6 +178,13 @@
     crosswind: function (c) { return c.xw >= 9 ? ['xw_1', num(c.xw), 'xw_2', c.xwSide] : []; },
     // (phrases carry their own punctuation; {p:','} adds a comma or period to the caption only)
     clearance: function (c, what) { return this.rwy(c).concat([{ p: ',' }, what]); },
+    // the runway you're sitting on (for takeoff clearances), named for the direction you're facing
+    depRwy: function (G) {
+      var P = G.plane, r = G.world.runwayAt(P.pos[0], P.pos[2]);
+      if (!r || r.rw.road) return null;
+      var f = FA.V.norm([P.f[0], 0, P.f[2]]), end = f[0] * r.rw.dir[0] + f[2] * r.rw.dir[1] >= 0 ? 0 : 1;
+      return ['runway', digits(r.rw.ident[end].replace(/^0/, '')), { p: ',' }, 'cl_takeoff'];
+    },
 
     // ---------------------------------------------------------------- watching the flight
     update: function (G, dt) {
@@ -187,19 +195,38 @@
         this.stopWelcome(); this.welcomed = true;
         this.f = f; this.queue = []; this.stop(); this.caption = null;
         this.s = S = { t: 0, intro: false, cleared: G.opts.start === 'final', tookOff: false, gearNag: false, high: 0, low: 0, saidHigh: false, saidLow: false,
-          gaT: G.goAroundT, cT: G.circuitT, lastLanding: null, crash: false, chatT: 75 + Math.random() * 50, chats: 0, stallT: -99, lowPass: null, far: false, bolt: false, gearShort: false, sinceTO: 0 };
+          gaT: G.goAroundT, cT: G.circuitT, legT: G.missionLegT, doneT: G.missionDoneT, towerAp: G.startAp, lowFuel: false, eng: false, eng2: false, fuelOn: false, hurry: false, lastLanding: null, crash: false, chatT: 75 + Math.random() * 50, chats: 0, stallT: -99, lowPass: null, far: false, bolt: false, gearShort: false, sinceTO: 0 };
       }
       if (G.mode !== 'flight' && !f.crashed) return;
       S.t += dt;
       var c = this.ctx(G), t = c.t, tower = 't_' + c.ap;
 
       if (f.crashed) { if (!S.crash) { S.crash = true; this.post(['cs_q', 'crash'], { urgent: true }); } return; }
+      // handoff: a new airport's tower greets you as you get close
+      var here = c.here, hd = Math.hypot(here.x - P.pos[0], here.z - P.pos[2]);
+      if (S.intro && here !== S.towerAp && hd < 16000 && !P.onGround) {
+        S.towerAp = here; S.cleared = false;
+        var tt = G.updateTarget();
+        var dest = tt && tt.rw.airport === here ? this.dest(c) : ['runway', digits(here.runways[0].ident[0].replace(/^0/, ''))];
+        this.post(['cs', 't_' + here.id, this.greeting(c), 'welcome', 'handoff'].concat(dest, ['is_about', num(Math.max(1, Math.round(hd / 1852))), 'miles_to_the', 'dir_' + Math.round(((FA.vecHdg(here.x - P.pos[0], here.z - P.pos[2])) % 360) / 45) % 8, 'shout'], this.weatherNote(c)));
+      }
+      // missions, fuel, emergencies
+      if (G.missionLegT !== S.legT) { S.legT = G.missionLegT; this.post([pick(['leg_1', 'leg_2'])]); }
+      if (G.missionDoneT !== S.doneT) { S.doneT = G.missionDoneT; this.post(G.mission && G.mission.def.id === 'kidney' ? ['m_kidney', 'm_done'] : ['m_done']); }
+      if (G.refuel && G.refuel.active && !S.fuelOn) { S.fuelOn = true; this.post(['fuel_1']); }
+      if (G.refuel && G.refuel.done && S.fuelOn) { S.fuelOn = false; G.refuel.done = false; this.post(['fuel_2']); }
+      if (P.fuel < 0.15 && P.fuel > 0 && !S.lowFuel && !P.onGround) { S.lowFuel = true; this.post(['cs', 'low_fuel']); }
+      if (P.fuel > 0.3) S.lowFuel = false;
+      if (G.engineOut && !S.eng) { S.eng = true; this.post(['cs', 'engine_out'], { urgent: true }); }
+      if (G.engineOut && !S.eng2 && !P.onGround && P.agl < 120) { S.eng2 = true; this.post(['engine_out_2']); }
+      var tl = G.missionTimeLeft ? G.missionTimeLeft() : null;
+      if (tl !== null && tl < 300 && tl > 0 && !S.hurry) { S.hurry = true; this.post(['cs', 'hurry']); }
 
       // first call
       if (!S.intro && S.t > 1.5) {
         S.intro = true;
         var st = G.opts.start, g = this.greeting(c);
-        if (st === 'runway') this.post(['cs', tower, g].concat(this.wind(c), this.clearance(c, 'cl_takeoff'), this.weatherNote(c)));
+        if (st === 'runway') { this.post(['cs', 't_' + G.startAp.id, g].concat(this.wind(c), this.depRwy(G) || this.clearance(c, 'cl_takeoff'), this.weatherNote(c))); if (G.mission) this.post(['m_' + G.mission.def.type]); }
         else if (st === 'final') {
           this.post(['cs', tower, g, 'onfinal', num(c.miles), 'mile_final'].concat(this.clearance(c, 'cl_land'), this.wind(c), this.crosswind(c)));
           if (c.wx.id !== 'clear') this.post(this.weatherNote(c));
@@ -232,7 +259,7 @@
       // landing reactions
       if (f.landing && f.landing !== S.lastLanding) {
         S.lastLanding = f.landing; var L = f.landing, welcome = 'w_' + c.ap;
-        if (!L.onRunway) this.post(['cs', 'offfield']);
+        if (!L.onRunway) this.post(L.road ? ['cs', 'road_landing'].concat(G.engineOut ? ['safe_down'] : []) : G.engineOut ? ['cs', 'safe_down'] : ['cs', 'offfield']);
         else {
           var lines = {
             A: [['land_A1', 'cs_end'], ['land_A2'], ['land_A3', 'cs_end']],
@@ -255,9 +282,9 @@
       if (rh && P.agl < 15 && P.ias * FA.KT > 80) S.lowPass = S.t;
       if (S.lowPass !== null && S.t - S.lowPass > 3 && !P.onGround) { S.lowPass = null; this.post([pick(['lowpass_1', 'lowpass_2'])]); }
       // leaving the area
-      var far = Math.abs(P.pos[0]) > 9000 || Math.abs(P.pos[2]) > 9000;
+      var far = Math.abs(P.pos[0]) > 85000 || Math.abs(P.pos[2]) > 85000;
       if (far && !S.far) { S.far = true; this.post(['cs', 'far']); }
-      if (Math.max(Math.abs(P.pos[0]), Math.abs(P.pos[2])) < 8000) S.far = false;
+      if (Math.max(Math.abs(P.pos[0]), Math.abs(P.pos[2])) < 80000) S.far = false;
       // lightning
       if (G.bolt && !S.bolt && G.bolt.age < 0.2) {
         S.bolt = true; var mi = Math.max(1, Math.round(G.bolt.dist / 1609));

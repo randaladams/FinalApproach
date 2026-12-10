@@ -98,5 +98,6 @@ FA.Audio.prototype = {
   move: function () { this.tone(520, 0.035, 0.05, 'triangle'); },
   beep: function () { this.tone(1000, 0.08, 0.07, 'square'); },
   radioClick: function () { this.burst('bandpass', 2300, 1.2, 0.1, 0.12, 0.005, 'radio'); },
+  sputter: function () { var self = this; [0, 0.35, 0.8, 1.4].forEach(function (d, i) { setTimeout(function () { self.burst('lowpass', 260, 0.8, 0.25, 0.5 - i * 0.1, 0.01, 'engine'); }, d * 1000); }); },
   motor: function () { this.tone(140, 0.7, 0.04, 'sawtooth'); }
 };

@@ -6,9 +6,9 @@ const { chromium } = require('playwright'); const path = require('path');
   await p.goto('file://' + path.resolve(__dirname, '../app/src/main/assets/www/index.html')); await p.waitForTimeout(500);
   const r = await p.evaluate(() => {
     const out = [];
-    FA.AIRPORTS.forEach((ap, ai) => {
-      const W = FA.debug.G.getWorld(ai);
-      W.runways.forEach(rw => {
+    const W = FA.debug.G.getWorld();
+    W.airports.forEach((ap) => {
+      ap.runways.forEach(rw => {
         [0, 1].forEach(end => {
           const s = end === 0 ? 1 : -1, aim = rw.surface === 'asphalt' ? 300 : Math.min(120, rw.len * 0.2);
           const worst = FA.debug.G.approachClearance(W, rw, end);

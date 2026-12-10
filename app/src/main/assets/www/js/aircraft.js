@@ -31,6 +31,8 @@
     this.vhatPrev = null; this.propAngle = 0; this.time = 0; this.vtrim = undefined; this.hdgHold = null;
     this.agl = 0; this.surface = 'terrain';
     this.crashed = false;
+    this.fuel = o.fuel !== undefined ? o.fuel : 1; // 0..1 of a full tank
+    this.engineFailed = false;
   };
 
   Aircraft.prototype.euler = function () {
@@ -56,11 +58,14 @@
     var ev = null, self = this;
     this.time += dt;
     // systems
-    this.engine += (this.throttle - this.engine) * Math.min(1, dt * 2.2);
+    var dead = this.engineFailed || this.fuel <= 0;
+    this.engine += ((dead ? 0 : this.throttle) - this.engine) * Math.min(1, dt * (dead ? 0.8 : 2.2));
+    // fuel: a full tank lasts about 25 minutes at full power, 36 at cruise power, hours at idle
+    if (!dead) this.fuel = Math.max(0, this.fuel - dt * (0.12 + 0.88 * this.engine) / 1500);
     this.flapPos += FA.clamp(this.flaps - this.flapPos, -dt * 0.6, dt * 0.6);
     if (this.onGround && !this.gearDown) this.gearDown = true; // can't retract on the ground
     this.gearPos = FA.clamp(this.gearPos + (this.gearDown ? dt : -dt) / 4, 0, 1);
-    this.propAngle += (8 + this.engine * 160) * dt;
+    this.propAngle += (dead ? this.ias * 0.35 : 8 + this.engine * 160) * dt; // a dead engine's prop just windmills
 
     var f = this.f, u = this.u, r = this.r, t = this.time;
     var turb = env.turb || 0;

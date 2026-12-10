@@ -17,14 +17,14 @@
     this.active = false;
   }
 
-  Game.prototype.getWorld = function (apIdx) {
-    var ap = FA.AIRPORTS[apIdx];
-    if (!this.worlds[ap.id]) this.worlds[ap.id] = new FA.World(ap);
-    return this.worlds[ap.id];
+  // one connected world for everything (built once)
+  Game.prototype.getWorld = function () {
+    if (!this.region) this.region = new FA.Region();
+    return this.region;
   };
 
   // ------------------------------------------------------------------ environment
-  Game.prototype.computeEnv = function (wx, tm, world, rnd) {
+  Game.prototype.computeEnv = function (wx, tm, world, rnd, ap) {
     var e = {}, ov = { clear: 0, cloudy: 0.3, windy: 0.15, rain: 0.8, fog: 0.65, snow: 0.7, storm: 1 }[wx.id];
     var se = tm.sunElev * D, sa = tm.sunAz * D;
     var sunDir = [Math.cos(se) * Math.sin(sa), Math.sin(se), -Math.cos(se) * Math.cos(sa)];
@@ -52,7 +52,7 @@
     e.fogDen = 1.732 / wx.vis;
     e.skyFog = Math.min(ov, 0.9);
     e.night = night;
-    var main = world.runways[0];
+    var main = ap.runways[0];
     e.cloudBase = main.elev + (wx.id === 'cloudy' ? 850 : 1150) + rnd() * 200;
     e.layerAlt = main.elev + wx.layer;
     e.lightsOn = night || tm.id === 'sunset' || wx.vis < 8000;
@@ -64,15 +64,16 @@
   Game.prototype.startFlight = function (o) {
     var S = FA.Save.data;
     this.opts = o;
-    var world = this.world = this.getWorld(o.ap);
+    var world = this.world = this.getWorld();
     if (this.R.world !== world) this.R.setWorld(world);
+    var ap0 = this.startAp = world.airports[o.ap];
     var wx = this.wx = FA.WEATHER[o.wx], tm = this.tm = FA.TIMES[o.tm];
     var rnd = this.rnd = FA.rng(Math.floor(Math.random() * 1e9));
-    this.env = this.computeEnv(wx, tm, world, rnd);
+    this.env = this.computeEnv(wx, tm, world, rnd, ap0);
     this.env.wind = [0, 0, 0];
     this.R.setWeather(wx, this.env, rnd);
 
-    var rw = world.runways[o.runway || 0];
+    var rw = ap0.runways[o.runway || 0] || ap0.runways[0];
     // wind
     var spd = wx.wind[0] + rnd() * (wx.wind[1] - wx.wind[0]);
     var from;
@@ -116,6 +117,11 @@
       y = Math.max(rw.elev + 760, clear + 450);
       P.reset({ pos: [p[0], y, p[1]], hdg: FA.vecHdg(th[0] - p[0], th[1] - p[1]), speed: 50, gear: false, flaps: 0, throttle: 0.68 });
     }
+    P.fuel = o.fuel !== undefined ? o.fuel : 1;
+    this.engineOut = null; this.airTime = 0; this.simSpeed = 1; this.refuel = null;
+    this.mission = null; this.destAp = null; this.destRw = null;
+    // make sure the ground around the start is ready before the first frame
+    world.tiles.prebuild({ pos: P.pos, f: P.f }, Math.min(30000, wx.vis + 2000));
     this.ctl.pitch = 0; this.ctl.roll = 0; this.ctl.assist = S.settings.assist;
     this.keys = {}; this.selectDown = null;
     this.time = 0; this.camSmooth = null; this.towerPt = null;
@@ -214,6 +220,48 @@
     return tot ? { hit: hit, total: tot } : null;
   };
 
+  // ---- engine failure (rare, random on long flights; or the test setting) and running out of fuel ----
+  Game.prototype.engineCheck = function (dt) {
+    var P = this.plane, S = FA.Save.data.settings;
+    if (!P.onGround) this.airTime += dt;
+    if (this.engineOut) return;
+    var why = null;
+    if (P.fuel <= 0) why = 'fuel';
+    else if (S.engineTest && this.airTime > 30 && P.agl > 150) why = 'test';
+    else if (this.airTime > 480 && P.agl > 200 && Math.random() < dt / (60 * 400)) why = 'random'; // ~0.25% per minute after 8 min aloft
+    if (why) this.failEngine(why);
+  };
+  Game.prototype.failEngine = function (why) {
+    this.engineOut = why; this.plane.engineFailed = true; this.simSpeed = 1;
+    this.plane.vtrim = 33.5; // flight assist settles onto best glide speed (65 kt) when you let go
+    this.A.sputter();
+    this.say(why === 'fuel' ? 'Out of fuel!' : 'Engine failure!', 'Glide at about 65 kt and pick a runway, a road or a flat field.', 8);
+  };
+  // refuel while stopped at an airport that has fuel
+  Game.prototype.refuelTick = function (dt) {
+    var P = this.plane, f = this.flight;
+    if (!P.onGround || V.len([P.vel[0], 0, P.vel[2]]) > 0.5 || this.engineOut || !f.canRefuel) { this.refuel = null; return; }
+    var r = this.world.runwayAt(P.pos[0], P.pos[2]), ap = r && r.rw.airport;
+    if (!ap || !ap.fuel || P.fuel > 0.995) { if (this.refuel && this.refuel.active) { this.refuel.active = false; this.refuel.done = true; this.say('Tanks full', 'Ready when you are.', 4); } return; }
+    if (!this.refuel) this.refuel = { t: 0, ap: ap };
+    this.refuel.t += dt;
+    if (this.refuel.t > 2) { this.refuel.active = true; P.fuel = Math.min(1, P.fuel + dt * 0.12); f.refueled = true; }
+  };
+  // flight speed (1x/2x/4x) only applies high up and away from airports
+  Game.prototype.speedNow = function () {
+    var P = this.plane, t = this.target;
+    if (this.simSpeed <= 1 || this.mode !== 'flight' || P.onGround || this.engineOut || P.agl < 300 || (t && t.dist < 8000)) return 1;
+    return this.simSpeed;
+  };
+  Game.prototype.continueAfterStop = function () { // free flight: keep flying from where you stopped
+    var f = this.flight; this.mode = 'flight'; f.reportShown = false; f.landing = null; f.rollout = null; this.keys = {};
+  };
+
+  Game.prototype.nearAirports = function (pos, r) {
+    return this.world.airports.filter(function (ap) { return Math.abs(ap.x - pos[0]) < r && Math.abs(ap.z - pos[2]) < r; });
+  };
+  Game.prototype.here = function () { return this.world.nearestAirport(this.plane.pos[0], this.plane.pos[2]); };
+
   Game.prototype.say = function (title, text, dur) { this.messages = [{ title: title, text: text, t: dur || 4 }]; };
   Game.prototype.toast = function (title, sub, kind) { this.toasts.push({ title: title, sub: sub, kind: kind || 'ach', t: 4.5 }); };
 
@@ -273,6 +321,8 @@
       this.ctl.roll += FA.clamp(tr - this.ctl.roll, -dt * 5, dt * 5);
       this.ctl.assist = S.settings.assist;
       if (K.FASTFWD) P.throttle = Math.min(1, P.throttle + dt * 0.45);
+      this.engineCheck(dt);
+      this.refuelTick(dt);
       if (K.REWIND) P.throttle = Math.max(0, P.throttle - dt * 0.45);
       if (!P.onGround) P.brakeLevel = 0;
 
@@ -282,7 +332,8 @@
       var prof = FA.clamp(0.55 + P.agl / 600, 0.55, 1);
       var ms = (w.kt + gustK) / FA.KT * prof;
       var turb = this.wx.turb * (0.6 + 0.4 * prof);
-      if (this.world.biome === 'mountains' || this.world.biome === 'arctic') turb += 0.12;
+      var bio = this.world.biomeAt(P.pos[0], P.pos[2]);
+      if (bio === 'mountains' || bio === 'arctic') turb += 0.12;
       var env = { wind: V.scale(w.dir, ms), turb: P.onGround ? turb * 0.3 : turb, world: this.world };
       this.windNow = { kt: (w.kt + gustK) * prof, from: w.from };
       this.env.wind = env.wind;
@@ -295,6 +346,7 @@
       }
       this.track(dt);
       this.updateRings();
+      if (this.missionTick) this.missionTick(dt);
     } else if (f.crashed) {
       f.crashT += dt;
       if (f.crashT > 2.2 && !f.reportShown) { f.reportShown = true; this.mode = 'crash'; if (this.onCrash) this.onCrash(f.crashInfo); }
@@ -331,6 +383,9 @@
     var f = this.flight, P = this.plane, W = this.world;
     if (ev.type === 'liftoff') {
       f.airborneSince = this.time;
+      if (f.refueled) { this.award('pit_stop'); f.refueled = false; }
+      f.canRefuel = false;
+      if (f.reportShown) { f.reportShown = false; f.landing = null; f.rollout = null; }
       var r = W.runwayAt(P.pos[0], P.pos[2]);
       if (!f.everAirborne || f.landing) f.liftoffRunway = r ? r.rw : null;
       f.everAirborne = true;
@@ -350,16 +405,18 @@
     else if (bank > 12) why = 'A wingtip hit the ground. Keep the wings level when you touch down.';
     else if (pitch < -6) why = 'Nose-first impact. Raise the nose slightly just before touchdown.';
     else if (kt > 125) why = 'Touched down far too fast (' + Math.round(kt) + ' kt).';
-    else if (!rwHit && (ev.slope > 0.18 || kt > 55)) why = 'Crashed into rough terrain.';
+    else if (!rwHit && (ev.slope > 0.18 || kt > 62)) why = ev.slope > 0.18 ? 'The ground was too rough and steep to land on.' : 'Touched down too fast for a field (' + Math.round(kt) + ' kt). Slow to about 55 kt for an off-field landing.';
+    else if (rwHit && rwHit.rw.road && kt > 70) why = 'Too fast for a highway landing (' + Math.round(kt) + ' kt).';
     if (why) { this.crash(why); return; }
     if (bounce && f.landing) { f.landing.bounced = true; this.A.touchdown(0.5); return; }
     if (!f.everAirborne || airTime < 1.5) { this.A.touchdown(0.3); return; }
     this.A.touchdown(FA.clamp(ev.vs / 3, 0.2, 1));
 
     // ---- valid landing ----
-    var L = { fpm: fpm, kt: kt, ias: ev.ias * FA.KT, bank: bank, onRunway: !!rwHit, airport: W.ap.name, earned: [] };
+    var road = rwHit && rwHit.rw.road;
+    var L = { fpm: fpm, kt: kt, ias: ev.ias * FA.KT, bank: bank, onRunway: !!rwHit && !road, road: !!road, airport: rwHit && !road ? rwHit.rw.airport.name : W.nearestAirport(ev.x, ev.z).name, earned: [] };
     f.earned = [];
-    if (rwHit) {
+    if (rwHit && !road) {
       var rw = rwHit.rw, hv = FA.hdgVec(ev.hdg), end = (hv[0] * rw.dir[0] + hv[1] * rw.dir[1]) >= 0 ? 0 : 1, s = end === 0 ? 1 : -1;
       var dist = s * rwHit.along + rw.len / 2, aim = rw.surface === 'asphalt' ? 300 : Math.min(120, rw.len * 0.2);
       var landHdg = end === 0 ? rw.hdg : (rw.hdg + 180) % 360;
@@ -383,7 +440,7 @@
       var st = FA.Save.data.stats;
       st.landings++;
       if (st.softest === null || fpm < st.softest) st.softest = Math.max(0, Math.round(fpm));
-      st.airports[W.ap.id] = 1;
+      st.airports[rw.airport.id] = 1;
       if (L.grade === 'A') st.aStreak++; else st.aStreak = 0;
       FA.Save.save();
       this.award('wheels_down');
@@ -404,9 +461,12 @@
       if (f.tngRw === rw) { this.award('circuit'); this.circuitT = this.time; f.tngRw = null; }
       this.toast('Touchdown · ' + Math.round(fpm) + ' fpm', 'Grade ' + L.grade + ' · ' + this.offsetText(L.offset) + ' · score ' + sc, 'land');
     } else {
-      L.grade = '—'; L.score = 0;
-      this.toast('Off-field landing', 'Not on a runway, so it does not count', 'land');
+      L.grade = '—'; L.score = 0; L.field = !road;
+      if (road) { L.runwayName = rwHit.rw.name; this.award('highway'); }
+      if (this.engineOut) this.award('dead_stick');
+      this.toast(road ? 'Highway landing on ' + rwHit.rw.name : 'Field landing', this.engineOut ? 'Engine out, and everyone walked away!' : 'Not on a runway, so it is not graded', 'land');
     }
+    if (this.engineOut && L.onRunway) this.award('dead_stick');
     L.earned = f.earned;
     L.rings = this.ringScore();
     f.landing = L;
@@ -500,9 +560,11 @@
           if (onRw && f.landing.onRunway) { this.award('full_stop'); f.landing.stopDist = (f.landing.stopDist || 0); }
           f.landing.stoppedOnRunway = !!onRw;
           f.landing.earned = f.earned || [];
+          f.landing.stopRw = onRw ? onRw.rw : null;
+          f.canRefuel = true; // only after landing somewhere, not at the start of a flight
           f.reportShown = true;
-          this.mode = 'report';
-          if (this.onReport) this.onReport(f.landing);
+          if (this.mission) this.missionStop(f.landing);
+          else { this.mode = 'report'; if (this.onReport) this.onReport(f.landing); }
         }
       }
     }
@@ -520,11 +582,11 @@
         var s = end === 0 ? 1 : -1, th = W.toWorld(rw, s * (-rw.len / 2), 0);
         var dx = th[0] - P.pos[0], dz = th[1] - P.pos[2], d = Math.sqrt(dx * dx + dz * dz);
         var align = fh[0] * rw.dir[0] * s + fh[2] * rw.dir[1] * s;
-        var score = d + (1 - align) * 2500 + (rw.main ? 0 : 1500) - (rw === self.preferRw ? 9000 : 0);
+        var score = d + (1 - align) * 2500 + (rw.main ? 0 : 1500) - (rw === self.preferRw ? 9000 : 0) - (self.destAp && rw.airport === self.destAp ? 1e7 : 0) - (self.destRw === rw ? 5e6 : 0);
         if (!best || score < best.score) best = { rw: rw, end: end, score: score, dist: d, th: th };
       }
     });
-    if (P.onGround) { var r = W.runwayAt(P.pos[0], P.pos[2]); if (r) { var al = fh[0] * r.rw.dir[0] + fh[2] * r.rw.dir[1]; best.rw = r.rw; best.end = al >= 0 ? 0 : 1; } }
+    if (P.onGround) { var r = W.runwayAt(P.pos[0], P.pos[2]); if (r && !r.rw.road && !(this.destAp && r.rw.airport !== this.destAp)) { var al = fh[0] * r.rw.dir[0] + fh[2] * r.rw.dir[1]; best.rw = r.rw; best.end = al >= 0 ? 0 : 1; } }
     var rw = best.rw, end = best.end, s = end === 0 ? 1 : -1, aim = rw.surface === 'asphalt' ? 300 : Math.min(120, rw.len * 0.2);
     var th = W.toWorld(rw, s * (-rw.len / 2), 0), l = W.local(rw, P.pos[0], P.pos[2]);
     var distAim = -(s * l.along - (-rw.len / 2 + aim)), lateral = s * l.across;
@@ -562,7 +624,7 @@
       cam = { pos: this.camSmooth, r: b.r, u: b.u, f: b.f, fov: 55 * D, near: 1.5 };
     } else {
       // tower when near the main runway, otherwise a fly-by camera
-      var main = W.runways[0], tp = W.towerTop;
+      var nap = W.nearestAirport(P.pos[0], P.pos[2]), tp = nap.towerTop;
       var dT = tp ? V.len(V.sub(tp, P.pos)) : 1e9, pt;
       if (dT < 4500) pt = V.add(tp, [0, 2, 0]);
       else {
@@ -590,13 +652,18 @@
     var P = this.plane, W = this.world, env = this.env, lights = [], i, j;
     if (env.lightsOn) {
       var k = env.lightK;
-      for (i = 0; i < W.lights.length; i++) { var L = W.lights[i]; lights.push({ p: L.p, s: L.s, c: [L.c[0] * k, L.c[1] * k, L.c[2] * k, 1] }); }
-      if (env.night) for (i = 0; i < W.houseLights.length; i++) lights.push({ p: W.houseLights[i], s: 1.4, c: [0.9, 0.65, 0.35, 1] });
-      if (W.towerTop) { var bk = (this.time % 2) < 1; lights.push({ p: V.add(W.towerTop, [0, 2.5, 0]), s: 3, c: bk ? [0.3, 1, 0.4, 1] : [1, 1, 0.95, 1] }); }
+      var self = this;
+      this.nearAirports(cam.pos, 22000).forEach(function (ap) {
+        for (var q = 0; q < ap.lights.length; q++) { var L = ap.lights[q]; lights.push({ p: L.p, s: L.s, c: [L.c[0] * k, L.c[1] * k, L.c[2] * k, 1] }); }
+        if (env.night) for (q = 0; q < ap.houseLights.length; q++) lights.push({ p: ap.houseLights[q], s: 1.4, c: [0.9, 0.65, 0.35, 1] });
+        var bk = (self.time % 2) < 1; lights.push({ p: V.add(ap.towerTop, [0, 2.5, 0]), s: 3, c: bk ? [0.3, 1, 0.4, 1] : [1, 1, 0.95, 1] });
+      });
     }
     // PAPI (always on), only visible from the approach side
-    for (i = 0; i < W.papis.length; i++) {
-      var pp = W.papis[i], rw = pp.rw, l = W.local(rw, cam.pos[0], cam.pos[2]), a = pp.dirSign * l.along, pa = -rw.len / 2 + 300;
+    var papis = [];
+    this.nearAirports(cam.pos, 16000).forEach(function (ap) { papis = papis.concat(ap.papis); });
+    for (i = 0; i < papis.length; i++) {
+      var pp = papis[i], rw = pp.rw, l = W.local(rw, cam.pos[0], cam.pos[2]), a = pp.dirSign * l.along, pa = -rw.len / 2 + 300;
       if (a > pa - 30) continue;
       var ang = Math.atan2(cam.pos[1] - (rw.elev + 1), pa - a) / D;
       for (j = 0; j < 4; j++) {

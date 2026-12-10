@@ -23,7 +23,10 @@
     x.textBaseline = 'alphabetic';
     if (cockpit) this.cockpitFrame(x);
     this.headingTape(x, e.hdg);
-    this.targetCard(x, t, e.hdg);
+    if (g.mission && !g.mission.done) this.missionCard(x, g, t, e.hdg); else this.targetCard(x, t, e.hdg);
+    if (g.engineOut && !P.onGround) this.engineOutBox(x, g);
+    var sp = g.speedNow();
+    if (g.simSpeed > 1) { panel(x, 870, 24, 92, 36, 10, sp > 1 ? 'rgba(92,214,240,0.85)' : 'rgba(5,10,20,0.62)'); text(x, sp > 1 ? sp + 'x SPEED' : '1x near', 916, 48, '700 14px ' + SANS, sp > 1 ? '#06202A' : MU, 'center'); }
     this.minimap(x, g, e.hdg);
     this.panel(x, g, e, cockpit);
     if (t.gs !== undefined) this.approach(x, t);
@@ -72,6 +75,46 @@
     text(x, (nm < 10 ? nm.toFixed(1) : Math.round(nm)) + ' NM · RWY ' + FA.fmtHdg(t.landHdg), 98, 100, '500 14px ' + MONO, '#9BE7F7');
   };
 
+  HUD.prototype.missionCard = function (x, g, t, hdg) {
+    var M = g.mission, m = M.def, L = m.legs[M.leg], P = g.plane;
+    panel(x, 32, 20, 360, 126, 12);
+    text(x, 'LEG ' + (M.leg + 1) + ' OF ' + m.legs.length + ' · ' + m.type.toUpperCase(), 50, 42, '600 12px ' + SANS, AM);
+    var task = L.task; if (task.length > 34) task = task.slice(0, 33) + '…';
+    text(x, task, 50, 66, '600 17px ' + SANS, TX);
+    var rel = (t.brg - hdg) * D;
+    x.save(); x.translate(64, 100); x.rotate(rel);
+    x.fillStyle = CY; x.beginPath(); x.moveTo(0, -14); x.lineTo(8, 11); x.lineTo(0, 6); x.lineTo(-8, 11); x.closePath(); x.fill();
+    x.restore();
+    var gs = Math.max(20, Math.hypot(P.vel[0], P.vel[2])), nm = t.dist / 1852, eta = t.dist / gs / 60;
+    text(x, (t.rw.surface !== 'asphalt' ? t.rw.name : t.rw.airport.name) + ' ' + t.ident, 88, 96, '600 15px ' + SANS, TX);
+    text(x, (nm < 10 ? nm.toFixed(1) : Math.round(nm)) + ' NM · ETA ' + Math.max(1, Math.round(eta)) + ' min', 88, 118, '500 14px ' + MONO, '#9BE7F7');
+    var left = g.missionTimeLeft();
+    if (left !== null) {
+      var mm = Math.max(0, Math.floor(left / 60)), ss = Math.max(0, Math.floor(left % 60));
+      text(x, 'TIME ' + mm + ':' + ('0' + ss).slice(-2), 372, 42, '700 14px ' + MONO, left < 300 ? RD : TX, 'right');
+    }
+    if (m.comfort) text(x, 'COMFORT ' + Math.round(M.comfort) + '%', 372, 138, '600 12px ' + SANS, M.comfort < 60 ? AM : GR, 'right');
+  };
+
+  HUD.prototype.engineOutBox = function (x, g) {
+    var P = g.plane, W = g.world, range = Math.max(0, P.agl) * 9, best = null, road = null;
+    W.runways.forEach(function (rw) { var d = Math.hypot(rw.x - P.pos[0], rw.z - P.pos[2]) - rw.len / 2; if (!best || d < best.d) best = { d: d, rw: rw }; });
+    W.roads.forEach(function (rd) { var d = Math.hypot(rd.x - P.pos[0], rd.z - P.pos[2]) - rd.len / 2; if (!road || d < road.d) road = { d: d, rw: rd }; });
+    var Y = g.mission && !g.mission.done ? 160 : 130;
+    panel(x, 32, Y, 360, 124, 12, 'rgba(60,12,10,0.85)');
+    x.lineWidth = 2; x.strokeStyle = RD; rr(x, 32, Y, 360, 124, 12); x.stroke();
+    text(x, g.engineOut === 'fuel' ? 'OUT OF FUEL' : 'ENGINE FAILURE', 50, Y + 26, '800 16px ' + SANS, RD);
+    text(x, 'Glide at 65 kt · range about ' + (range / 1852).toFixed(1) + ' NM', 50, Y + 50, '500 15px ' + SANS, TX);
+    function opt(o, label, yy) {
+      if (!o) return;
+      var nm = Math.max(0, o.d) / 1852, ok = o.d < range;
+      text(x, label + ': ' + (o.rw.airport ? o.rw.name : o.rw.name) + ' ' + nm.toFixed(1) + ' NM', 50, yy, '500 14px ' + SANS, ok ? GR : '#B4C3D6');
+      text(x, ok ? 'IN REACH' : 'too far', 374, yy, '700 12px ' + SANS, ok ? GR : MU, 'right');
+    }
+    opt(best, 'Runway', Y + 76); opt(road, 'Road', Y + 98);
+    text(x, 'Or a flat field: slow to about 55 kt', 50, Y + 118, '500 12px ' + SANS, MU);
+  };
+
   HUD.prototype.minimap = function (x, g, hdg) {
     var cx = 1163, cy = 105, R = 85, P = g.plane, W = g.world, range = 9000, s = (R - 8) / range;
     x.save();
@@ -81,7 +124,14 @@
     x.translate(cx, cy); x.rotate(-hdg * D);
     x.strokeStyle = 'rgba(232,238,246,0.12)'; x.lineWidth = 1;
     x.beginPath(); x.arc(0, 0, R * 0.5, 0, Math.PI * 2); x.stroke();
+    x.strokeStyle = 'rgba(230,195,74,0.7)'; x.lineWidth = 2;
+    W.roads.forEach(function (rd) {
+      if (Math.abs(rd.x - P.pos[0]) > range * 1.5 || Math.abs(rd.z - P.pos[2]) > range * 1.5) return;
+      var a = W.toWorld(rd, -rd.len / 2, 0), b = W.toWorld(rd, rd.len / 2, 0);
+      x.beginPath(); x.moveTo((a[0] - P.pos[0]) * s, (a[1] - P.pos[2]) * s); x.lineTo((b[0] - P.pos[0]) * s, (b[1] - P.pos[2]) * s); x.stroke();
+    });
     W.runways.forEach(function (rw) {
+      if (Math.abs(rw.x - P.pos[0]) > range * 1.5 || Math.abs(rw.z - P.pos[2]) > range * 1.5) return;
       var dx = (rw.x - P.pos[0]) * s, dz = (rw.z - P.pos[2]) * s;
       x.save(); x.translate(dx, dz); x.rotate(rw.hdg * D);
       x.fillStyle = rw.surface === 'asphalt' ? TX : '#8DB35E';
@@ -122,6 +172,15 @@
       text(x, value, X, Y + 84, 'bold ' + (value.length > 5 ? 32 : 38) + 'px ' + MONO, col || TX, 'center');
       text(x, unit, X, Y + 110, '500 13px ' + SANS, MU, 'center');
     };
+    // fuel
+    var fu = P.fuel, burn = (0.12 + 0.88 * P.engine) / 1500, mins = burn > 0 ? fu / burn / 60 : 0;
+    var fcol = fu < 0.12 ? RD : fu < 0.25 ? AM : CY;
+    text(x, 'FUEL', 70, Y + 40, '500 12px ' + SANS, MU);
+    panel(x, 70, Y + 52, 120, 16, 5, 'rgba(232,238,246,0.12)');
+    x.fillStyle = fcol; x.fillRect(72, Y + 54, 116 * fu, 12);
+    text(x, Math.round(fu * 100) + '%', 70, Y + 92, 'bold 22px ' + MONO, fu < 0.12 ? RD : TX);
+    text(x, g.engineOut ? 'engine off' : '~' + Math.round(mins) + ' min', 190, Y + 92, '500 13px ' + SANS, MU, 'right');
+    if (g.refuel && g.refuel.active) text(x, 'REFUELING…', 70, Y + 118, '700 13px ' + SANS, CY);
     var vs1 = P.stallSpeed() * FA.KT;
     box(300, 140, 'AIRSPEED', String(Math.round(kt)), 'knots', kt < vs1 * 1.05 && !P.onGround ? RD : (kt > 160 ? AM : TX));
     this.attitude(x, 430, Y + 75, e);
@@ -209,8 +268,9 @@
       if (P.vel[1] < -6 && P.agl / -P.vel[1] < 5 && !near) list.push(['PULL UP', RD]);
       if (P.gearPos < 0.5 && P.agl < 150 && (P.flaps > 0 || P.vel[1] < -2) && t.dist < 6000) list.push(['GEAR UP', AM]);
       if (P.ias > FA.PLANE.vne) list.push(['OVERSPEED', AM]);
+      if (P.fuel < 0.12 && P.fuel > 0) list.push(['LOW FUEL', AM]);
     }
-    if (Math.abs(P.pos[0]) > 9200 || Math.abs(P.pos[2]) > 9200) list.push(['LEAVING AREA · TURN BACK', AM]);
+    if (Math.abs(P.pos[0]) > 88000 || Math.abs(P.pos[2]) > 88000) list.push(['LEAVING AREA · TURN BACK', AM]);
     // steady warnings with hysteresis: must persist 0.3 s to appear, stay 1 s after clearing (no flicker in turbulence)
     var W = g.warnState = g.warnState || {}, now = g.time, shown = [];
     raw.forEach(function (w) { var s = W[w[0]] = W[w[0]] || {}; if (!s.since) s.since = now; s.last = now; s.col = w[1]; });
@@ -220,7 +280,7 @@
       if (now - s.since >= 0.3) shown.push([k, s.col]);
     });
     list = shown;
-    g.hornOn = list.some(function (w) { return w[0] !== 'LEAVING AREA · TURN BACK' && w[0] !== 'OVERSPEED'; });
+    g.hornOn = list.some(function (w) { return w[0] !== 'LEAVING AREA · TURN BACK' && w[0] !== 'OVERSPEED' && w[0] !== 'LOW FUEL'; });
     var pulse = 2.5 + 1.5 * Math.sin(now * 5);
     for (var i = 0; i < list.length; i++) {
       var w = list[i][0].length * 22 + 50, y = 250 + i * 62;

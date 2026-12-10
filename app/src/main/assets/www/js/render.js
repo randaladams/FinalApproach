@@ -203,48 +203,55 @@
     setWorld: function (world) {
       var gl = this.gl, self = this;
       this.world = world;
-      this.terrain = { buf: this.buffer(world.terrainData), ibuf: this.buffer(world.terrainIdx, gl.ELEMENT_ARRAY_BUFFER), count: world.terrainIdx.length };
-      this.objects = this.mesh(world.objectData);
-      // outer plane / ocean
-      // horizon ground: a ring OUTSIDE the terrain square only (it must never cover the map itself)
-      var E = 60000, Hh = world.HALF - 5, b = world.baseH - 0.5, ec = world.edgeColor, d = [];
-      function pv(x, z, col) { d.push(x, b, z, 0, 1, 0, col[0], col[1], col[2]); }
-      function rect(x0, z0, x1, z1) { [[x0, z0], [x1, z0], [x1, z1], [x0, z0], [x1, z1], [x0, z1]].forEach(function (p) { pv(p[0], p[1], ec); }); }
-      rect(-E, -E, E, -Hh); rect(-E, Hh, E, E); rect(-E, -Hh, -Hh, Hh); rect(Hh, -Hh, E, Hh);
-      this.outer = this.mesh(new Float32Array(d));
-      if (world.water !== null) {
-        var wc = [0.10, 0.34, 0.50], wd = [];
-        [[-E, -E], [-E, E], [E, E], [-E, -E], [E, E], [E, -E]].forEach(function (p) { wd.push(p[0], world.water, p[1], 0, 1, 0, wc[0], wc[1], wc[2]); });
-        this.waterMesh = this.mesh(new Float32Array(wd));
-      } else this.waterMesh = null;
-      // runway quads
+      // buildings and towns, one mesh per airport
+      world.airports.forEach(function (ap) { ap.gpu = self.mesh(ap.objectData); });
+      // sea level water (big quad that follows the camera)
+      this.waterBuf = gl.createBuffer();
+      // runways, aprons and roads
       this.flat = [];
       world.runways.forEach(function (rw) {
         var hw = rw.wid / 2, hl = rw.len / 2, y = rw.elev + 0.12;
         var c = [world.toWorld(rw, hl, -hw), world.toWorld(rw, hl, hw), world.toWorld(rw, -hl, hw), world.toWorld(rw, -hl, -hw)];
         var data = new Float32Array([c[0][0], y, c[0][1], 0, 0, c[1][0], y, c[1][1], 1, 0, c[2][0], y, c[2][1], 1, 1,
           c[0][0], y, c[0][1], 0, 0, c[2][0], y, c[2][1], 1, 1, c[3][0], y, c[3][1], 0, 1]);
-        self.flat.push({ buf: self.buffer(data), tex: self.makeRunwayTexture(rw), count: 6, off: 1 });
+        self.flat.push({ buf: self.buffer(data), tex: self.makeRunwayTexture(rw), count: 6, off: 1, x: rw.x, z: rw.z });
         if (rw.main) {
-          // apron and taxiway (concrete)
           var quads = [[-370, 200, -hw - 62, -hw - 128], [-90, -60, -hw, -hw - 62]];
           quads.forEach(function (q) {
             var p = [world.toWorld(rw, q[1], q[2]), world.toWorld(rw, q[1], q[3]), world.toWorld(rw, q[0], q[3]), world.toWorld(rw, q[0], q[2])];
             var uS = Math.abs(q[2] - q[3]) / 20, vS = Math.abs(q[1] - q[0]) / 20, yy = rw.elev + 0.1;
             var dd = new Float32Array([p[0][0], yy, p[0][1], 0, 0, p[1][0], yy, p[1][1], uS, 0, p[2][0], yy, p[2][1], uS, vS,
               p[0][0], yy, p[0][1], 0, 0, p[2][0], yy, p[2][1], uS, vS, p[3][0], yy, p[3][1], 0, vS]);
-            self.flat.push({ buf: self.buffer(dd), tex: self.concreteTex, count: 6, off: 0 });
+            self.flat.push({ buf: self.buffer(dd), tex: self.concreteTex, count: 6, off: 0, x: rw.x, z: rw.z });
           });
         }
+      });
+      var roadTex = this.makeRoadTexture();
+      world.roads.forEach(function (rd) {
+        var hw = rd.wid / 2, hl = rd.len / 2, y0 = rd.e0 + 0.12, y1 = rd.e1 + 0.12, rep = rd.len / 24;
+        var c = [world.toWorld(rd, hl, -hw), world.toWorld(rd, hl, hw), world.toWorld(rd, -hl, hw), world.toWorld(rd, -hl, -hw)];
+        var data = new Float32Array([c[0][0], y1, c[0][1], 0, 0, c[1][0], y1, c[1][1], 1, 0, c[2][0], y0, c[2][1], 1, rep,
+          c[0][0], y1, c[0][1], 0, 0, c[2][0], y0, c[2][1], 1, rep, c[3][0], y0, c[3][1], 0, rep]);
+        self.flat.push({ buf: self.buffer(data), tex: roadTex, count: 6, off: 1, x: rd.x, z: rd.z });
       });
       // cloud layer quad
       var L = 30000;
       this.layerBuf = this.buffer(new Float32Array([-L, 0, -L, 0, 0, L, 0, -L, 12, 0, L, 0, L, 12, 12, -L, 0, -L, 0, 0, L, 0, L, 12, 12, -L, 0, L, 0, 12]));
     },
 
+    makeRoadTexture: function () {
+      var c = this.canvas2d(64, 64), x = c.getContext('2d'), rnd = FA.rng(11);
+      x.fillStyle = '#45484e'; x.fillRect(0, 0, 64, 64);
+      for (var i = 0; i < 400; i++) { var g = 55 + rnd() * 30; x.fillStyle = 'rgba(' + g + ',' + g + ',' + (g + 5) + ',0.5)'; x.fillRect(rnd() * 64, rnd() * 64, 1, 1); }
+      x.fillStyle = '#e8e2c8'; x.fillRect(2, 0, 2, 64); x.fillRect(60, 0, 2, 64);   // edge lines
+      x.fillStyle = '#e6c34a'; x.fillRect(30, 0, 1.5, 36); x.fillRect(32.5, 0, 1.5, 36); // dashed yellow center
+      return this.texture(c, true);
+    },
+
     setWeather: function (wx, env, rnd) {
       // clouds: clusters of puffs
       var puffs = this.puffs = [], W = this.world, base = env.cloudBase;
+      this.puffCenter = null;
       for (var i = 0; i < wx.clouds; i++) {
         var cx = (rnd() * 2 - 1) * 14000, cz = (rnd() * 2 - 1) * 14000, cy = base + rnd() * 250;
         var n = 5 + Math.floor(rnd() * 7);
@@ -324,10 +331,21 @@
       gl.uniform3fv(p.u.uLandDir, sc.landLight ? sc.landLight.dir : [0, -1, 0]);
       var I = M4.identity();
       gl.uniformMatrix4fv(p.u.uM, false, I);
-      this.drawLit(this.outer);
-      gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.frontFace(gl.CCW);
-      this.drawLit(this.terrain, true);
-      gl.disable(gl.CULL_FACE);
+      // terrain tiles (streamed) and the trees on nearby tiles
+      var maxDist = Math.min(34000, 2.0 / Math.max(fogDen, 1e-6) + 2000);
+      var tiles = W.tiles.select(cam, maxDist);
+      this.tileCount = tiles.length;
+      for (i = 0; i < tiles.length; i++) {
+        var tl = tiles[i];
+        if (!tl.gpu) { tl.gpu = { vb: this.buffer(tl.data), ib: this.buffer(tl.idx, gl.ELEMENT_ARRAY_BUFFER), n: tl.idx.length }; if (tl.trees) { tl.gpu.tb = this.buffer(tl.trees); tl.gpu.tn = tl.trees.length / 9; } tl.data = null; tl.trees = null; }
+        this.drawLit({ buf: tl.gpu.vb, ibuf: tl.gpu.ib, count: tl.gpu.n }, true);
+      }
+      for (i = 0; i < tiles.length; i++) {
+        var tt = tiles[i];
+        if (tt.gpu.tb && Math.abs(tt.x0 + 1000 - cam.pos[0]) < 7000 && Math.abs(tt.z0 + 1000 - cam.pos[2]) < 7000) this.drawLit({ buf: tt.gpu.tb, count: tt.gpu.tn });
+      }
+      W.tiles.work(dt > 0 ? 5 : 2);
+      if ((this.frameNo = (this.frameNo || 0) + 1) % 120 === 0) W.tiles.trim(gl);
 
       // ---- runway + apron (textured, pushed toward camera to avoid z-fighting) ----
       gl.enable(gl.POLYGON_OFFSET_FILL);
@@ -341,6 +359,7 @@
       gl.activeTexture(gl.TEXTURE0); gl.uniform1i(t.u.uTex, 0);
       for (i = 0; i < this.flat.length; i++) {
         var fq = this.flat[i];
+        if (Math.abs(fq.x - cam.pos[0]) > 22000 || Math.abs(fq.z - cam.pos[2]) > 22000) continue;
         gl.polygonOffset(-2 - fq.off * 2, -8 - fq.off * 8);
         gl.bindTexture(gl.TEXTURE_2D, fq.tex);
         gl.bindBuffer(gl.ARRAY_BUFFER, fq.buf);
@@ -354,7 +373,7 @@
       // ---- objects + plane ----
       gl.useProgram(p.p);
       gl.uniformMatrix4fv(p.u.uM, false, I);
-      this.drawLit(this.objects);
+      W.airports.forEach(function (ap) { if (Math.abs(ap.x - cam.pos[0]) < 25000 && Math.abs(ap.z - cam.pos[2]) < 25000) this.drawLit(ap.gpu); }, this);
       if (sc.plane && sc.showPlane) {
         var pl = sc.plane, M = M4.model(pl.pos, pl.r, pl.u, pl.f);
         gl.uniformMatrix4fv(p.u.uM, false, M);
@@ -386,7 +405,11 @@
         }
       }
       // ---- water ----
-      if (this.waterMesh) {
+      if (cam.pos[1] < 4000 || true) {
+        var wc = [0.10, 0.34, 0.50], E = 45000, cx = cam.pos[0], cz = cam.pos[2], wd = [];
+        [[-E, -E], [-E, E], [E, E], [-E, -E], [E, E], [E, -E]].forEach(function (q) { wd.push(cx + q[0], 0, cz + q[1], 0, 1, 0, wc[0], wc[1], wc[2]); });
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.waterBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(wd), gl.DYNAMIC_DRAW);
+        this.waterMesh = { buf: this.waterBuf, count: 6 };
         gl.uniformMatrix4fv(p.u.uM, false, I);
         gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
         gl.uniform1f(p.u.uAlpha, 0.8); gl.uniform1f(p.u.uSpec, 1.2);
@@ -432,6 +455,11 @@
       gl.uniform1f(s.u.uPx, 2 * Math.tan(cam.fov / 2) / h);
       gl.uniform3fv(s.u.uFogCol, fogCol); gl.uniform1f(s.u.uFogDen, fogDen); gl.uniform1i(s.u.uTex, 0);
       if (this.puffs && this.puffs.length) {
+        for (i = 0; i < this.puffs.length; i++) {
+          var pp = this.puffs[i].p;
+          if (pp[0] - cam.pos[0] > 14000) pp[0] -= 28000; else if (pp[0] - cam.pos[0] < -14000) pp[0] += 28000;
+          if (pp[2] - cam.pos[2] > 14000) pp[2] -= 28000; else if (pp[2] - cam.pos[2] < -14000) pp[2] += 28000;
+        }
         var list = this.puffs.map(function (q) { var d = V.sub(q.p, cam.pos); return { q: q, d: d[0] * d[0] + d[1] * d[1] + d[2] * d[2] }; });
         list.sort(function (a, b) { return b.d - a.d; });
         var cols = [];

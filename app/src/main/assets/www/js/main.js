@@ -20,7 +20,11 @@
   H = new FA.HUD(hudc);
   U = new FA.UI(uiRoot, G, A);
   G.onReport = function (L) { U.show('report', L); };
-  G.onCrash = function (info) { U.show('crash', info); };
+  G.onCrash = function (info) {
+    if (G.mission && !G.mission.done) { G.mission.done = true; U.show('mresult', { ok: false, def: G.mission.def, reason: info.reason, earned: [] }); }
+    else U.show('crash', info);
+  };
+  G.onMission = function (r) { setTimeout(function () { U.show('mresult', r); }, r.ok ? 2500 : 1200); };
 
   // ---- layout: 1280x720 design scaled to the screen; GL resolution from the quality setting
   function layout() {
@@ -83,7 +87,7 @@
     try {
       if (!G.active) { if (hudWasOn) { H.clear(); hudWasOn = false; } if (FA.radio) { if (FA.radio.f) { FA.radio.silence(); FA.radio.f = null; } FA.radio.menuTick(); } return; }
       var running = G.mode !== 'paused';
-      if (running) G.update(dt);
+      if (running) { var sp = G.speedNow(); G.update(dt * sp); }
       if (FA.radio && running) FA.radio.update(G, dt);
       var cam = G.camera(running ? dt : 0);
       R.render(cam, G.scene(cam), G.env, running ? dt : 0);

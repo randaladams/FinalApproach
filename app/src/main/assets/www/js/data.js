@@ -3,7 +3,7 @@
 
 FA.AIRPORTS = [
   {
-    id: 'greenfield', name: 'Greenfield Regional', biome: 'plains', difficulty: 1, seed: 1101,
+    id: 'greenfield', name: 'Greenfield Regional', biome: 'plains', difficulty: 1, seed: 1101, ox: 0, oz: 0, R: 20000, fuel: true,
     desc: 'Long runway on open farmland. The easiest place to learn takeoffs and landings.',
     runways: [
       { name: 'Greenfield', x: 0, z: 0, hdg: 90, len: 1600, wid: 30, elev: 250, surface: 'asphalt', main: true },
@@ -12,7 +12,7 @@ FA.AIRPORTS = [
     town: { x: -2600, z: 2400 }
   },
   {
-    id: 'pineridge', name: 'Pine Ridge Valley', biome: 'mountains', difficulty: 3, seed: 2202,
+    id: 'pineridge', name: 'Pine Ridge Valley', biome: 'mountains', difficulty: 3, seed: 2202, ox: -45000, oz: -30000, R: 24000, fuel: true,
     desc: 'Runway in a narrow valley with peaks on both sides. Approach along the valley and watch the downdrafts.',
     runways: [
       { name: 'Pine Ridge', x: 0, z: 0, hdg: 90, len: 1500, wid: 30, elev: 650, surface: 'asphalt', main: true },
@@ -22,7 +22,7 @@ FA.AIRPORTS = [
     town: { x: 3600, z: -150 }
   },
   {
-    id: 'coralkey', name: 'Coral Key', biome: 'island', difficulty: 2, seed: 3303,
+    id: 'coralkey', name: 'Coral Key', biome: 'island', difficulty: 2, seed: 3303, ox: 46000, oz: 42000, R: 16000, fuel: true,
     desc: 'Island runway surrounded by ocean. Land short of the water, and expect sea breezes.',
     runways: [
       { name: 'Coral Key', x: 0, z: 0, hdg: 120, len: 1400, wid: 30, elev: 6, surface: 'asphalt', main: true },
@@ -32,7 +32,7 @@ FA.AIRPORTS = [
     town: { x: -900, z: -900 }
   },
   {
-    id: 'redmesa', name: 'Red Mesa', biome: 'desert', difficulty: 2, seed: 4404,
+    id: 'redmesa', name: 'Red Mesa', biome: 'desert', difficulty: 2, seed: 4404, ox: -44000, oz: 40000, R: 22000, fuel: true,
     desc: 'High desert at 4,300 ft. Thin air means longer takeoff runs. Mesas rise all around.',
     runways: [
       { name: 'Red Mesa', x: 0, z: 0, hdg: 160, len: 1800, wid: 30, elev: 1300, surface: 'asphalt', main: true },
@@ -41,7 +41,7 @@ FA.AIRPORTS = [
     town: { x: 2600, z: 1800 }
   },
   {
-    id: 'glacier', name: 'Glacier Point', biome: 'arctic', difficulty: 4, seed: 5505,
+    id: 'glacier', name: 'Glacier Point', biome: 'arctic', difficulty: 4, seed: 5505, ox: 40000, oz: -46000, R: 24000, fuel: true,
     desc: 'Snow-covered fjord with towering peaks. Short runway, cold air and tricky winds.',
     runways: [
       { name: 'Glacier Point', x: 0, z: 0, hdg: 40, len: 1300, wid: 30, elev: 120, surface: 'asphalt', main: true },
@@ -50,6 +50,13 @@ FA.AIRPORTS = [
     valleys: [[[-7000, 8340], [0, 0], [7000, -8340]], [[0, 0], [1800, -1700], [3600, -3200], [5200, -4600], [8600, -7800]]],
     town: { x: -1700, z: 900 }
   }
+];
+
+// Roads you can land on in an emergency (world coordinates, meters; x east, z south)
+FA.ROADS = [
+  { name: 'Highway 9', pts: [[6000, 5500], [14000, 11500], [22000, 16000], [30000, 24500], [35500, 31000]] },
+  { name: 'Desert Route 66', pts: [[-28000, 20000], [-36000, 29000], [-50500, 35500], [-57000, 46000], [-60000, 58000]] },
+  { name: 'Mountain Pass Road', pts: [[-66000, -28500], [-58000, -29000], [-52600, -29300]] }
 ];
 
 // vis = visibility (m), wind kt [min,max], gust kt, turb 0..1, clouds = puff clusters, layer = overcast height AGL
@@ -77,7 +84,7 @@ FA.STARTS = [
   { id: 'air', name: 'In the air' }
 ];
 
-FA.ACH_CATS = ['All', 'Flying', 'Landings', 'Weather', 'Explorer'];
+FA.ACH_CATS = ['All', 'Flying', 'Landings', 'Weather', 'Explorer', 'Missions'];
 
 FA.ACHIEVEMENTS = [
   { id: 'first_flight', cat: 'Flying', name: 'First Flight', desc: 'Take off for the first time', icon: 'plane' },
@@ -108,5 +115,14 @@ FA.ACHIEVEMENTS = [
 
   { id: 'globetrotter', cat: 'Explorer', name: 'Globetrotter', desc: 'Land at all five airports', icon: 'globe', target: 5 },
   { id: 'bush_pilot', cat: 'Explorer', name: 'Bush Pilot', desc: 'Land on a backcountry strip', icon: 'tree' },
-  { id: 'hopper', cat: 'Explorer', name: 'Airport Hopper', desc: 'Take off from one runway and land on another', icon: 'globe' }
+  { id: 'hopper', cat: 'Explorer', name: 'Airport Hopper', desc: 'Take off from one runway and land on another', icon: 'globe' },
+  { id: 'dead_stick', cat: 'Explorer', name: 'Dead Stick', desc: 'Land safely after an engine failure', icon: 'warn' },
+  { id: 'highway', cat: 'Explorer', name: 'Highway Hero', desc: 'Land on a highway', icon: 'land' },
+  { id: 'pit_stop', cat: 'Explorer', name: 'Pit Stop', desc: 'Refuel at an airport and keep flying', icon: 'drop' },
+
+  { id: 'mission_first', cat: 'Missions', name: 'First Assignment', desc: 'Complete any mission', icon: 'star' },
+  { id: 'lifesaver', cat: 'Missions', name: 'Lifesaver', desc: 'Deliver the donor kidney in time', icon: 'target' },
+  { id: 'grand_tour', cat: 'Missions', name: 'Grand Tour', desc: 'Complete the Grand Tour of all five airports', icon: 'globe' },
+  { id: 'frequent_flyer', cat: 'Missions', name: 'Frequent Flyer', desc: 'Complete five different missions', icon: 'plane', target: 5 },
+  { id: 'all_missions', cat: 'Missions', name: 'Chief Pilot', desc: 'Complete every mission', icon: 'star' }
 ];

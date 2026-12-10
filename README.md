@@ -2,7 +2,7 @@
 
 A flight simulator for the **Amazon Fire TV Stick 4K** (Fire OS 6), played with the standard Fire TV remote.
 
-Take off, fly and land a light single-engine plane at five airports with different terrain, weather and times of day, and unlock 26 achievements.
+Take off, fly and land a light single-engine plane at five airports with different terrain, weather and times of day, and unlock 34 achievements.
 
 ## Install on your Fire TV
 
@@ -42,6 +42,11 @@ A Fire TV game controller also works: A = Select, B = Back, X = gear, Y = camera
 
 ## What's in it
 
+- **One connected region** about 190 km across: all five airports, with the terrain blending between them (farmland, mountains, desert, the island coast and snowy fjords), plus three highways. Fly from any airport to any other.
+- **Missions:** nine story missions (passenger, medical, cargo, charter, sightseeing) with multi-stop routes, pickups and drop-offs, time limits, passenger comfort ratings and fuel stops. Ratings of 1 to 3 stars are saved.
+- **Fuel:** a full tank lasts about 36 minutes at cruise power. Stop on any airport's main runway after landing to refuel. Running dry stops the engine.
+- **Engine failures:** very rarely (long flights only) the engine quits. Glide at 65 kt to a runway, a highway or a flat field. Settings has a temporary Engine failure test switch to try it on purpose.
+- **Flight speed:** 1x/2x/4x in the pause menu for long legs (only high up and away from airports).
 - **Airports:** Greenfield Regional (farmland), Pine Ridge Valley (mountains), Coral Key (island), Red Mesa (high desert) and Glacier Point (snow and fjords). Each has a main runway and a backcountry strip.
 - **Weather:** clear, cloudy, gusty crosswind, rain, fog, snow and thunderstorms (with lightning). **Time of day:** day, sunset and night (lit runways).
 - **Starting points:** on the runway, on final approach, or in the air.
@@ -49,7 +54,7 @@ A Fire TV game controller also works: A = Select, B = Back, X = gear, Y = camera
 - **Tower radio:** a friendly tower controller talks to you with clearances, live wind and weather, approach tips, landing reactions and some small talk, plus a welcome on the main menu. The voice is pre-recorded with the open-source Kokoro voice model (`tools/make_voice.py`, phrases in `js/radio_phrases.js`), built into the app, and played through a radio filter. Calls are captioned on screen. Turn it off or change its volume in Settings. The feature lives in `js/radio*.js`; the version before it is on the `pre-tower-voice` branch.
 - **Landing help:** glide path lights (two white and two red means you're on the right descent path), an approach guide on the HUD, altitude call-outs, and stall / gear / pull-up warnings.
 - **Landing report:** grades A to F on touchdown rate, centerline, touchdown point, bank angle and speed.
-- **26 achievements** in four groups: Flying, Landings, Weather and Explorer. They are saved on the device.
+- **34 achievements** in five groups: Flying, Landings, Weather, Explorer and Missions. They are saved on the device.
 
 ## How it's built
 
