@@ -1,0 +1,65 @@
+# Final Approach
+
+A flight simulator for the **Amazon Fire TV Stick 4K** (Fire OS 6), played with the standard Fire TV remote.
+
+Take off, fly and land a light single-engine plane at five airports with different terrain, weather and times of day, and unlock 24 achievements.
+
+## Install on your Fire TV
+
+Every push to `main` builds a new APK on GitHub Actions and publishes it as the latest release:
+
+**https://github.com/randaladams/FinalApproach/releases/latest/download/FinalApproach.apk**
+
+**With the Downloader app (easiest)**
+1. On the Fire TV: search for and install **Downloader** (by AFTVnews).
+2. Go to **Settings → My Fire TV → Developer Options → Apps from Unknown Sources** (or **Install unknown apps**) and turn it on for Downloader.
+   If you don't see Developer Options, open **Settings → My Fire TV → About** and click the device name 7 times.
+3. Open Downloader, enter the link above, and choose **Install**.
+4. Final Approach appears under **Your Apps & Channels**.
+
+The link only works from the Fire TV if this repository is **public**. For a private repo, download the APK on a computer and use the ADB method.
+
+**With ADB from a computer**
+1. On the Fire TV, turn on **Developer Options → ADB debugging**. Find its IP address under **Settings → My Fire TV → About → Network**.
+2. Run `adb connect <fire-tv-ip>`, then `adb install -r FinalApproach.apk`.
+
+New builds install over the old one, and your achievements are kept.
+
+## Controls
+
+| Remote button | In flight |
+|---|---|
+| D-pad Up / Down | Pitch. Pilot style (default): Up = nose down, Down = nose up. You can flip this in Settings. |
+| D-pad Left / Right | Bank and turn. Steers the nose wheel on the ground. |
+| Fast-forward / Rewind (hold) | Throttle up / down |
+| Select | Tap: cycle flaps (Up, 1, Full). Hold: wheel brakes |
+| Play/Pause | Landing gear up / down |
+| Menu (three lines) | Camera: chase, cockpit, tower / fly-by |
+| Back | Pause menu |
+
+In menus: the D-pad moves, Left/Right changes a value, Select confirms and Back goes back.
+A Fire TV game controller also works: A = Select, B = Back, X = gear, Y = camera, LB/RB = throttle.
+
+## What's in it
+
+- **Airports:** Greenfield Regional (farmland), Pine Ridge Valley (mountains), Coral Key (island), Red Mesa (high desert) and Glacier Point (snow and fjords). Each has a main runway and a backcountry strip.
+- **Weather:** clear, cloudy, gusty crosswind, rain, fog, snow and thunderstorms (with lightning). **Time of day:** day, sunset and night (lit runways).
+- **Starting points:** on the runway, on final approach, or in the air.
+- **Landing help:** glide path lights (two white and two red means you're on the right descent path), an approach guide on the HUD, altitude call-outs, and stall / gear / pull-up warnings.
+- **Landing report:** grades A to F on touchdown rate, centerline, touchdown point, bank angle and speed.
+- **24 achievements** in four groups: Flying, Landings, Weather and Explorer. They are saved on the device.
+
+## How it's built
+
+- `app/src/main/assets/www/` holds the game: HTML5 + WebGL 1, plain JavaScript, no libraries. All sounds are generated with WebAudio.
+- `MainActivity.java` is a full-screen WebView that passes every remote button to the game.
+- `.github/workflows/build.yml` builds and signs the APK and publishes the release.
+- `app/finalapproach.keystore` is a signing key used only for this hobby app. It keeps updates installable over earlier builds. Replace it with your own key before publishing anywhere.
+
+### Testing on a computer
+
+Open `app/src/main/assets/www/index.html` in Chrome:
+- Arrow keys work as the D-pad.
+- Enter = Select, Esc = Back, M = Menu, G = Play/Pause (gear), `[` and `]` = Rewind / Fast-forward.
+
+Headless smoke tests (Playwright): `node tools/test_game.js` and `node tools/test_landing.js`.

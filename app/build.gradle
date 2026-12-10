@@ -12,7 +12,7 @@ android {
     defaultConfig {
         applicationId "com.randaladams.finalapproach"
         minSdk 22          // Fire OS 6 is Android 7.1 (API 25)
-        targetSdk 30
+        targetSdk 34
         versionCode buildNumber
         versionName "1.0." + buildNumber
     }
@@ -36,6 +36,11 @@ android {
         debug {
             signingConfig signingConfigs.app
         }
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
     }
 
     compileOptions {

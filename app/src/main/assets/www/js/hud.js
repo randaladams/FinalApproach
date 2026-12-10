@@ -1,0 +1,258 @@
+'use strict';
+// 2D heads-up display drawn on a 1280x720 canvas over the 3D view.
+
+(function () {
+  var D = FA.DEG, SANS = 'Roboto, "Segoe UI", Helvetica, Arial, sans-serif', MONO = '"Roboto Mono", "Droid Sans Mono", "DejaVu Sans Mono", monospace';
+  var CY = '#5CD6F0', AM = '#FFB547', TX = '#E8EEF6', MU = '#9AACC4', GR = '#7FE3A0', RD = '#FF5A4E';
+
+  function HUD(canvas) { this.c = canvas; this.x = canvas.getContext('2d'); }
+
+  function rr(x, X, y, w, h, r) { // rounded rect path
+    x.beginPath(); x.moveTo(X + r, y); x.lineTo(X + w - r, y); x.quadraticCurveTo(X + w, y, X + w, y + r);
+    x.lineTo(X + w, y + h - r); x.quadraticCurveTo(X + w, y + h, X + w - r, y + h); x.lineTo(X + r, y + h);
+    x.quadraticCurveTo(X, y + h, X, y + h - r); x.lineTo(X, y + r); x.quadraticCurveTo(X, y, X + r, y); x.closePath();
+  }
+  function panel(x, X, y, w, h, r, fill) { rr(x, X, y, w, h, r || 10); x.fillStyle = fill || 'rgba(5,10,20,0.62)'; x.fill(); }
+  function text(x, s, X, y, font, col, align) { x.font = font; x.fillStyle = col; x.textAlign = align || 'left'; x.fillText(s, X, y); }
+
+  HUD.prototype.clear = function () { this.x.clearRect(0, 0, 1280, 720); };
+
+  HUD.prototype.draw = function (g) {
+    var x = this.x, P = g.plane, e = P.euler(), t = g.updateTarget(), cockpit = g.camMode === 1;
+    x.clearRect(0, 0, 1280, 720);
+    x.textBaseline = 'alphabetic';
+    if (cockpit) this.cockpitFrame(x);
+    this.headingTape(x, e.hdg);
+    this.targetCard(x, t, e.hdg);
+    this.minimap(x, g, e.hdg);
+    this.panel(x, g, e, cockpit);
+    if (t.gs !== undefined) this.approach(x, t);
+    this.warnings(x, g, e, t);
+    this.overlays(x, g);
+  };
+
+  HUD.prototype.cockpitFrame = function (x) {
+    x.fillStyle = '#14181E';
+    x.beginPath(); x.moveTo(0, 0); x.lineTo(1280, 0); x.lineTo(1280, 18); x.lineTo(0, 18); x.fill();
+    x.beginPath(); x.moveTo(0, 0); x.lineTo(54, 0); x.lineTo(118, 560); x.lineTo(0, 560); x.fill();
+    x.beginPath(); x.moveTo(1280, 0); x.lineTo(1226, 0); x.lineTo(1162, 560); x.lineTo(1280, 560); x.fill();
+    x.fillStyle = '#1B2027';
+    x.beginPath(); x.moveTo(0, 548); x.quadraticCurveTo(640, 500, 1280, 548); x.lineTo(1280, 720); x.lineTo(0, 720); x.fill();
+  };
+
+  HUD.prototype.headingTape = function (x, hdg) {
+    var W = 420, X = 640 - W / 2, Y = 20;
+    panel(x, X, Y, W, 44, 10);
+    x.save(); rr(x, X, Y, W, 44, 10); x.clip();
+    var pxPer = 3.2;
+    for (var d = Math.floor((hdg - 70) / 10) * 10; d <= hdg + 70; d += 5) {
+      var px = 640 + (d - hdg) * pxPer, dd = ((d % 360) + 360) % 360;
+      x.fillStyle = MU;
+      if (dd % 10 === 0) {
+        x.fillRect(px - 1, Y + 34, 2, 10);
+        var lbl = dd === 0 ? 'N' : dd === 90 ? 'E' : dd === 180 ? 'S' : dd === 270 ? 'W' : FA.fmtHdg(dd);
+        if (dd % 30 === 0 || lbl.length === 1) text(x, lbl, px, Y + 27, '500 15px ' + MONO, '#B4C3D6', 'center');
+      } else x.fillRect(px - 1, Y + 38, 2, 6);
+    }
+    x.restore();
+    panel(x, 640 - 34, Y + 4, 68, 30, 6, TX);
+    text(x, FA.fmtHdg(hdg), 640, Y + 26, 'bold 19px ' + MONO, '#0A1424', 'center');
+  };
+
+  HUD.prototype.targetCard = function (x, t, hdg) {
+    panel(x, 32, 20, 310, 96, 12);
+    text(x, 'HEADING TO', 50, 44, '500 12px ' + SANS, MU);
+    var rel = (t.brg - hdg) * D;
+    x.save(); x.translate(70, 80); x.rotate(rel);
+    x.fillStyle = CY; x.beginPath(); x.moveTo(0, -16); x.lineTo(9, 13); x.lineTo(0, 7); x.lineTo(-9, 13); x.closePath(); x.fill();
+    x.restore();
+    var name = t.rw.name; if (name.length > 18) name = name.slice(0, 17) + '…';
+    text(x, name + ' ' + t.ident, 98, 76, '600 19px ' + SANS, TX);
+    var nm = t.dist / 1852;
+    text(x, (nm < 10 ? nm.toFixed(1) : Math.round(nm)) + ' NM · RWY ' + FA.fmtHdg(t.landHdg), 98, 100, '500 14px ' + MONO, '#9BE7F7');
+  };
+
+  HUD.prototype.minimap = function (x, g, hdg) {
+    var cx = 1163, cy = 105, R = 85, P = g.plane, W = g.world, range = 9000, s = (R - 8) / range;
+    x.save();
+    x.beginPath(); x.arc(cx, cy, R, 0, Math.PI * 2); x.fillStyle = 'rgba(5,10,20,0.62)'; x.fill();
+    x.lineWidth = 2; x.strokeStyle = 'rgba(232,238,246,0.25)'; x.stroke();
+    x.clip();
+    x.translate(cx, cy); x.rotate(-hdg * D);
+    x.strokeStyle = 'rgba(232,238,246,0.12)'; x.lineWidth = 1;
+    x.beginPath(); x.arc(0, 0, R * 0.5, 0, Math.PI * 2); x.stroke();
+    W.runways.forEach(function (rw) {
+      var dx = (rw.x - P.pos[0]) * s, dz = (rw.z - P.pos[2]) * s;
+      x.save(); x.translate(dx, dz); x.rotate(rw.hdg * D);
+      x.fillStyle = rw.surface === 'asphalt' ? TX : '#8DB35E';
+      x.fillRect(-Math.max(rw.wid * s, 2.5), -rw.len * s / 2, Math.max(rw.wid * s * 2, 5), rw.len * s);
+      x.restore();
+    });
+    var t = g.target;
+    if (t) {
+      var th = W.toWorld(t.rw, (t.end === 0 ? -1 : 1) * t.rw.len / 2, 0);
+      x.fillStyle = CY; x.beginPath(); x.arc((th[0] - P.pos[0]) * s, (th[1] - P.pos[2]) * s, 3.5, 0, Math.PI * 2); x.fill();
+    }
+    // north marker
+    x.fillStyle = '#B4C3D6'; x.font = '600 12px ' + MONO; x.textAlign = 'center';
+    x.save(); x.translate(0, -R + 14); x.rotate(hdg * D); x.fillText('N', 0, 4); x.restore();
+    x.restore();
+    // own plane
+    x.fillStyle = AM; x.beginPath(); x.moveTo(cx, cy - 10); x.lineTo(cx + 8, cy + 10); x.lineTo(cx, cy + 5); x.lineTo(cx - 8, cy + 10); x.closePath(); x.fill();
+    // wind
+    var wn = g.windNow || { kt: 0, from: 0 };
+    var wtxt = wn.kt < 1 ? 'WIND CALM' : 'WIND ' + FA.fmtHdg(wn.from) + '° ' + Math.round(wn.kt) + ' KT';
+    x.save(); x.shadowColor = 'rgba(0,0,0,0.8)'; x.shadowBlur = 4;
+    text(x, wtxt, cx, cy + R + 22, '600 13px ' + MONO, TX, 'center');
+    x.restore();
+    if (wn.kt >= 1) {
+      x.save(); x.translate(cx - 70, cy + R + 16); x.rotate((wn.from + 180 - hdg) * D);
+      x.strokeStyle = TX; x.lineWidth = 2; x.beginPath(); x.moveTo(0, 8); x.lineTo(0, -8); x.moveTo(-5, -3); x.lineTo(0, -8); x.lineTo(5, -3); x.stroke();
+      x.restore();
+    }
+  };
+
+  HUD.prototype.panel = function (x, g, e, cockpit) {
+    var P = g.plane, Y = 570, H = 150;
+    if (!cockpit) { x.fillStyle = 'rgba(5,10,20,0.78)'; x.fillRect(0, Y, 1280, H); }
+    var kt = P.ias * FA.KT, alt = P.pos[1] * FA.FT, agl = Math.max(0, P.agl) * FA.FT, vs = P.vel[1] * FA.FPM;
+    var box = function (X, w, label, value, unit, col) {
+      if (cockpit) { panel(x, X - w / 2, Y + 18, w, 112, 12, '#0B0F14'); }
+      text(x, label, X, Y + 40, '500 12px ' + SANS, MU, 'center');
+      text(x, value, X, Y + 84, 'bold ' + (value.length > 5 ? 32 : 38) + 'px ' + MONO, col || TX, 'center');
+      text(x, unit, X, Y + 110, '500 13px ' + SANS, MU, 'center');
+    };
+    var vs1 = P.stallSpeed() * FA.KT;
+    box(300, 140, 'AIRSPEED', String(Math.round(kt)), 'knots', kt < vs1 * 1.05 && !P.onGround ? RD : (kt > 160 ? AM : TX));
+    this.attitude(x, 430, Y + 75, e);
+    box(570, 160, 'ALTITUDE', FA.fmtInt(alt), P.onGround ? 'ft · on ground' : 'ft · ' + FA.fmtInt(agl) + ' above ground');
+    var vsr = Math.round(vs / 10) * 10;
+    box(710, 120, vs >= 0 ? 'CLIMB' : 'DESCENT', (vsr > 0 ? '+' : '') + FA.fmtInt(vsr), 'ft / min', vs > 150 ? GR : (vs < -900 ? AM : TX));
+    x.fillStyle = 'rgba(232,238,246,0.18)'; x.fillRect(790, Y + 27, 1, 96);
+    // throttle
+    text(x, 'THROTTLE', 840, Y + 40, '500 12px ' + SANS, MU, 'center');
+    panel(x, 825, Y + 50, 30, 70, 6, 'rgba(232,238,246,0.12)');
+    x.fillStyle = CY; var th = 70 * P.throttle; x.fillRect(825, Y + 120 - th, 30, th);
+    text(x, Math.round(P.throttle * 100) + '%', 840, Y + 140, '500 14px ' + MONO, TX, 'center');
+    // flaps / gear / status
+    var cx = 905;
+    text(x, 'FLAPS', cx, Y + 46, '500 12px ' + SANS, MU);
+    ['UP', '1', 'FULL'].forEach(function (l, i) {
+      var X = cx + 66 + i * 58, on = P.flaps === i;
+      if (on) panel(x, X - 6, Y + 28, l.length > 2 ? 52 : (l.length > 1 ? 40 : 30), 26, 6, 'rgba(92,214,240,0.22)');
+      text(x, l, X, Y + 46, '600 14px ' + MONO, on ? '#9BE7F7' : '#7F92AB');
+    });
+    text(x, 'GEAR', cx, Y + 84, '500 12px ' + SANS, MU);
+    var gp = P.gearPos, gcol = gp > 0.99 ? GR : (gp < 0.01 ? '#7F92AB' : AM);
+    for (var i = 0; i < 3; i++) { x.fillStyle = gcol; x.beginPath(); x.arc(cx + 72 + i * 20, Y + 79, 7, 0, Math.PI * 2); x.fill(); }
+    text(x, gp > 0.99 ? 'DOWN' : (gp < 0.01 ? 'UP' : 'MOVING'), cx + 140, Y + 84, '600 14px ' + MONO, gcol);
+    var status = P.brakes ? 'BRAKES ON' : (['Chase', 'Cockpit', 'Tower'][g.camMode] + ' view · Menu to change');
+    text(x, status, cx, Y + 122, '500 14px ' + SANS, P.brakes ? AM : '#B4C3D6');
+  };
+
+  HUD.prototype.attitude = function (x, cx, cy, e) {
+    var R = 56;
+    x.save();
+    x.beginPath(); x.arc(cx, cy, R, 0, Math.PI * 2); x.clip();
+    x.translate(cx, cy); x.rotate(-e.bank);
+    var off = e.pitch / D * 2.4;
+    x.fillStyle = '#3D78B8'; x.fillRect(-200, -400 + off, 400, 400);
+    x.fillStyle = '#8A5A34'; x.fillRect(-200, off, 400, 400);
+    x.strokeStyle = '#fff'; x.lineWidth = 2; x.beginPath(); x.moveTo(-200, off); x.lineTo(200, off); x.stroke();
+    x.lineWidth = 1.2;
+    for (var p = -30; p <= 30; p += 10) {
+      if (p === 0) continue;
+      var y = off - p * 2.4, w = p % 20 === 0 ? 22 : 12;
+      x.beginPath(); x.moveTo(-w, y); x.lineTo(w, y); x.stroke();
+    }
+    x.restore();
+    x.strokeStyle = '#E8EEF6'; x.lineWidth = 2; x.beginPath(); x.arc(cx, cy, R, 0, Math.PI * 2); x.stroke();
+    x.strokeStyle = AM; x.lineWidth = 4; x.beginPath();
+    x.moveTo(cx - 32, cy); x.lineTo(cx - 10, cy); x.lineTo(cx - 6, cy + 6); x.moveTo(cx + 32, cy); x.lineTo(cx + 10, cy); x.lineTo(cx + 6, cy + 6); x.stroke();
+    x.fillStyle = AM; x.beginPath(); x.arc(cx, cy, 3, 0, Math.PI * 2); x.fill();
+  };
+
+  HUD.prototype.approach = function (x, t) {
+    // glide slope (right side): diamond moves down when you are HIGH (fly toward the diamond)
+    var X = 1100, Y = 262, H = 210;
+    panel(x, X, Y, 40, H, 8, 'rgba(5,10,20,0.55)');
+    for (var i = -2; i <= 2; i++) {
+      if (i === 0) { x.fillStyle = TX; x.fillRect(X + 7, Y + H / 2 - 1.5, 26, 3); continue; }
+      x.strokeStyle = TX; x.lineWidth = 2; x.beginPath(); x.arc(X + 20, Y + H / 2 + i * 40, 5, 0, Math.PI * 2); x.stroke();
+    }
+    var dy = Y + H / 2 + t.gs * 40;
+    x.fillStyle = '#FF66D9'; x.beginPath(); x.moveTo(X + 20, dy - 12); x.lineTo(X + 32, dy); x.lineTo(X + 20, dy + 12); x.lineTo(X + 8, dy); x.closePath(); x.fill();
+    text(x, 'GLIDE PATH', X + 20, Y + H + 20, '600 12px ' + SANS, TX, 'center');
+    var gsTxt = t.gs > 0.7 ? 'HIGH' : t.gs < -0.7 ? 'LOW' : 'ON PATH';
+    text(x, gsTxt, X + 20, Y - 10, '700 13px ' + SANS, t.gs < -1.2 ? RD : (Math.abs(t.gs) <= 0.7 ? GR : AM), 'center');
+    // localizer (above the panel): diamond moves left when you are right of centerline
+    var LX = 640, LY = 528, Wd = 260;
+    panel(x, LX - Wd / 2, LY - 18, Wd, 36, 8, 'rgba(5,10,20,0.55)');
+    for (i = -2; i <= 2; i++) {
+      if (i === 0) { x.fillStyle = TX; x.fillRect(LX - 1.5, LY - 12, 3, 24); continue; }
+      x.strokeStyle = TX; x.lineWidth = 2; x.beginPath(); x.arc(LX + i * 50, LY, 5, 0, Math.PI * 2); x.stroke();
+    }
+    var dx = LX - t.loc * 50;
+    x.fillStyle = '#FF66D9'; x.beginPath(); x.moveTo(dx - 12, LY); x.lineTo(dx, LY - 12); x.lineTo(dx + 12, LY); x.lineTo(dx, LY + 12); x.closePath(); x.fill();
+  };
+
+  HUD.prototype.warnings = function (x, g, e, t) {
+    var P = g.plane, list = [], blink = (g.time % 0.8) < 0.5;
+    if (!P.onGround && !g.flight.crashed) {
+      if (P.stalled || P.ias < P.stallSpeed() * 1.03 && P.agl > 3) list.push(['STALL', RD]);
+      var near = t.dist < 2500 && P.gearPos > 0.9;
+      if (P.vel[1] < -6 && P.agl / -P.vel[1] < 5 && !near) list.push(['PULL UP', RD]);
+      if (P.gearPos < 0.5 && P.agl < 150 && (P.flaps > 0 || P.vel[1] < -2) && t.dist < 6000) list.push(['GEAR UP', AM]);
+      if (P.ias > FA.PLANE.vne) list.push(['OVERSPEED', AM]);
+    }
+    if (Math.abs(P.pos[0]) > 9200 || Math.abs(P.pos[2]) > 9200) list.push(['LEAVING AREA · TURN BACK', AM]);
+    g.hornOn = list.length > 0 && list[0][0] !== 'LEAVING AREA · TURN BACK' && list[0][0] !== 'OVERSPEED';
+    for (var i = 0; i < list.length; i++) {
+      if (!blink && list[i][1] === RD) continue;
+      var w = list[i][0].length * 22 + 50, y = 250 + i * 62;
+      panel(x, 640 - w / 2, y, w, 50, 10, 'rgba(10,20,36,0.82)');
+      x.lineWidth = 3; x.strokeStyle = list[i][1]; rr(x, 640 - w / 2, y, w, 50, 10); x.stroke();
+      text(x, list[i][0], 640, y + 35, 'bold 28px ' + SANS, list[i][1], 'center');
+    }
+  };
+
+  HUD.prototype.overlays = function (x, g) {
+    // achievement / landing toasts
+    var q = g.toasts[0];
+    if (q) {
+      var a = Math.min(1, q.t * 2, (4.5 - q.t) * 4);
+      x.save(); x.globalAlpha = FA.clamp(a, 0, 1);
+      x.font = '600 20px ' + SANS; var w = Math.max(x.measureText(q.title).width, (q.sub || '').length * 8.2) + 110;
+      var X = 640 - w / 2, Y = 84, col = q.kind === 'ach' ? AM : CY;
+      panel(x, X, Y, w, 70, 14, 'rgba(10,20,36,0.92)');
+      x.lineWidth = 2; x.strokeStyle = col; rr(x, X, Y, w, 70, 14); x.stroke();
+      panel(x, X + 13, Y + 13, 44, 44, 10, col);
+      x.fillStyle = '#1A1206';
+      if (q.kind === 'ach') {
+        x.beginPath(); var sx = X + 35, sy = Y + 35;
+        for (var i = 0; i < 10; i++) { var r = i % 2 ? 7 : 15, an = -Math.PI / 2 + i * Math.PI / 5; x.lineTo(sx + Math.cos(an) * r, sy + Math.sin(an) * r); }
+        x.closePath(); x.fill();
+      } else { x.fillRect(X + 23, Y + 45, 24, 3); x.beginPath(); x.moveTo(X + 22, Y + 28); x.lineTo(X + 48, Y + 36); x.lineTo(X + 24, Y + 36); x.fill(); }
+      text(x, q.kind === 'ach' ? 'ACHIEVEMENT UNLOCKED' : 'LANDING', X + 70, Y + 28, '500 12px ' + SANS, col);
+      text(x, q.title + (q.kind === 'ach' ? '' : ''), X + 70, Y + 52, '600 20px ' + SANS, TX);
+      if (q.kind !== 'ach' && q.sub) text(x, q.sub, X + w - 18, Y + 28, '500 13px ' + SANS, '#B4C3D6', 'right');
+      x.restore();
+    }
+    // instructions message
+    var m = g.messages[0];
+    if (m && !q) {
+      x.save(); x.globalAlpha = FA.clamp(m.t, 0, 1);
+      x.font = '500 17px ' + SANS; var tw = Math.max(x.measureText(m.text).width, 300) + 48;
+      panel(x, 640 - tw / 2, 84, tw, 74, 12, 'rgba(10,20,36,0.85)');
+      text(x, m.title, 640, 112, '700 20px ' + SANS, TX, 'center');
+      text(x, m.text, 640, 140, '500 17px ' + SANS, '#B4C3D6', 'center');
+      x.restore();
+    }
+    if (g.callout) {
+      panel(x, 590, 440, 100, 50, 10, 'rgba(5,10,20,0.66)');
+      text(x, g.callout.text, 640, 476, 'bold 30px ' + SANS, TX, 'center');
+    }
+  };
+
+  FA.HUD = HUD;
+})();

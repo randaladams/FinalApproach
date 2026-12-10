@@ -1,0 +1,524 @@
+'use strict';
+// Flight session: spawning, controls, physics stepping, scoring, achievements, cameras.
+
+(function () {
+  var V = FA.V, D = FA.DEG;
+  var PAPI_ANG = [3.5, 3.17, 2.83, 2.5];
+
+  function Game(renderer, audio) {
+    this.R = renderer; this.A = audio;
+    this.worlds = {};
+    this.plane = new FA.Aircraft();
+    this.keys = {};
+    this.ctl = { pitch: 0, roll: 0, assist: true };
+    this.camMode = 0; // 0 chase, 1 cockpit, 2 tower
+    this.toasts = [];
+    this.messages = [];
+    this.active = false;
+  }
+
+  Game.prototype.getWorld = function (apIdx) {
+    var ap = FA.AIRPORTS[apIdx];
+    if (!this.worlds[ap.id]) this.worlds[ap.id] = new FA.World(ap);
+    return this.worlds[ap.id];
+  };
+
+  // ------------------------------------------------------------------ environment
+  Game.prototype.computeEnv = function (wx, tm, world, rnd) {
+    var e = {}, ov = { clear: 0, cloudy: 0.3, windy: 0.15, rain: 0.8, fog: 0.65, snow: 0.7, storm: 1 }[wx.id];
+    var se = tm.sunElev * D, sa = tm.sunAz * D;
+    var sunDir = [Math.cos(se) * Math.sin(sa), Math.sin(se), -Math.cos(se) * Math.cos(sa)];
+    var night = tm.id === 'night';
+    var P;
+    if (tm.id === 'day') P = { zen: [0.22, 0.45, 0.80], hor: [0.68, 0.80, 0.92], sun: [1.0, 0.96, 0.88], sky: [0.40, 0.46, 0.56], gnd: [0.30, 0.27, 0.23], cloud: [1, 1, 1], glow: [1, 0.9, 0.7] };
+    else if (tm.id === 'sunset') P = { zen: [0.20, 0.26, 0.48], hor: [0.98, 0.60, 0.36], sun: [1.0, 0.62, 0.36], sky: [0.34, 0.30, 0.36], gnd: [0.24, 0.17, 0.14], cloud: [1.0, 0.76, 0.62], glow: [1, 0.55, 0.25] };
+    else P = { zen: [0.012, 0.02, 0.05], hor: [0.05, 0.07, 0.12], sun: [0.20, 0.23, 0.32], sky: [0.06, 0.07, 0.11], gnd: [0.03, 0.03, 0.045], cloud: [0.12, 0.13, 0.17], glow: [0, 0, 0] };
+    var b = night ? 0.12 : (tm.id === 'sunset' ? 0.55 : 1);
+    var grayZ = V.scale([0.46, 0.49, 0.54], b), grayH = V.scale([0.64, 0.67, 0.70], b);
+    if (wx.id === 'storm') { grayZ = V.scale([0.26, 0.28, 0.32], b); grayH = V.scale([0.40, 0.42, 0.45], b); }
+    e.zenith = V.lerp(P.zen, grayZ, ov);
+    e.horizon = V.lerp(P.hor, grayH, ov);
+    e.sunCol = V.scale(P.sun, 1 - ov * 0.72);
+    e.skyAmb = V.lerp(P.sky, V.scale([0.62, 0.64, 0.68], b), ov * 0.8);
+    e.gndAmb = P.gnd;
+    e.cloudCol = ov > 0.5 ? V.lerp(P.cloud, V.scale(wx.id === 'storm' ? [0.42, 0.44, 0.48] : [0.74, 0.76, 0.80], night ? 0.15 : b), 0.85) : P.cloud;
+    e.sunGlow = P.glow;
+    e.sunVis = night ? 0 : 1 - ov;
+    e.stars = night ? 1 - ov * 0.9 : 0;
+    var me = (tm.moonElev || 30) * D, ma = (tm.moonAz || 120) * D;
+    e.moonDir = [Math.cos(me) * Math.sin(ma), Math.sin(me), -Math.cos(me) * Math.cos(ma)];
+    e.sunDir = night ? e.moonDir : sunDir;
+    e.fogCol = e.horizon.slice();
+    e.fogDen = 1.732 / wx.vis;
+    e.skyFog = Math.min(ov, 0.9);
+    e.night = night;
+    var main = world.runways[0];
+    e.cloudBase = main.elev + (wx.id === 'cloudy' ? 850 : 1150) + rnd() * 200;
+    e.layerAlt = main.elev + wx.layer;
+    e.lightsOn = night || tm.id === 'sunset' || wx.vis < 8000;
+    e.lightK = night ? 1 : 0.65;
+    return e;
+  };
+
+  // ------------------------------------------------------------------ start
+  Game.prototype.startFlight = function (o) {
+    var S = FA.Save.data;
+    this.opts = o;
+    var world = this.world = this.getWorld(o.ap);
+    if (this.R.world !== world) this.R.setWorld(world);
+    var wx = this.wx = FA.WEATHER[o.wx], tm = this.tm = FA.TIMES[o.tm];
+    var rnd = this.rnd = FA.rng((Date.now() & 0xffff) + o.ap * 31);
+    this.env = this.computeEnv(wx, tm, world, rnd);
+    this.env.wind = [0, 0, 0];
+    this.R.setWeather(wx, this.env, rnd);
+
+    var rw = world.runways[o.runway || 0];
+    // wind
+    var spd = wx.wind[0] + rnd() * (wx.wind[1] - wx.wind[0]);
+    var from;
+    if (wx.cross) from = rw.hdg + (rnd() < 0.5 ? 1 : -1) * (55 + rnd() * 30);
+    else from = rw.hdg + (rnd() < 0.5 ? 0 : 180) + (rnd() * 2 - 1) * 65;
+    from = (from + 360) % 360;
+    this.wind = { from: from, kt: spd, gust: wx.gust, dir: V.scale([-FA.hdgVec(from)[0], 0, -FA.hdgVec(from)[1]], 1) };
+    var hv = FA.hdgVec(from), end = (hv[0] * rw.dir[0] + hv[1] * rw.dir[1]) >= 0 ? 0 : 1;
+    if (o.end !== undefined) end = o.end;
+    var s = end === 0 ? 1 : -1, landHdg = end === 0 ? rw.hdg : (rw.hdg + 180) % 360;
+    var aim = rw.surface === 'asphalt' ? 300 : Math.min(120, rw.len * 0.2);
+    var P = this.plane, p, y;
+    if (o.start === 'runway') {
+      p = world.toWorld(rw, s * (-rw.len / 2 + 22), 0);
+      P.reset({ pos: [p[0], rw.elev + 1.35, p[1]], hdg: landHdg, speed: 0, onGround: true, gear: true, flaps: rw.surface === 'asphalt' ? 0 : 1, throttle: 0 });
+    } else if (o.start === 'final') {
+      var Dd = 4800;
+      p = world.toWorld(rw, s * (-rw.len / 2 + aim - Dd), 0);
+      y = rw.elev + 1.35 + Dd * Math.tan(3 * D);
+      P.reset({ pos: [p[0], y, p[1]], hdg: landHdg, pitch: 1, speed: 36, vs: -36 * Math.tan(3 * D), gear: true, flaps: 1, throttle: 0.36 });
+    } else {
+      var off = 7000, ang = (landHdg + 180 + 25) % 360, hvv = FA.hdgVec(ang), th = world.toWorld(rw, s * (-rw.len / 2), 0);
+      p = [th[0] + hvv[0] * off, th[1] + hvv[1] * off];
+      var clear = 0;
+      for (var k = 0; k <= 10; k++) { var q = [p[0] + (th[0] - p[0]) * k / 10, p[1] + (th[1] - p[1]) * k / 10]; clear = Math.max(clear, world.groundAt(q[0], q[1])); }
+      y = Math.max(rw.elev + 760, clear + 450);
+      P.reset({ pos: [p[0], y, p[1]], hdg: FA.vecHdg(th[0] - p[0], th[1] - p[1]), speed: 50, gear: false, flaps: 0, throttle: 0.68 });
+    }
+    this.ctl.pitch = 0; this.ctl.roll = 0; this.ctl.assist = S.settings.assist;
+    this.keys = {}; this.selectDown = null;
+    this.time = 0; this.camSmooth = null; this.towerPt = null;
+    this.flight = {
+      startedOnGround: P.onGround, airborneSince: P.onGround ? null : 0, liftoffRunway: null,
+      everAirborne: !P.onGround, firstFlightDone: false, landing: null, rollout: null, stoppedT: 0,
+      rollAcc: 0, rollIdle: 0, loop: { stage: 0, t: 0 }, stall: null, lowPass: null, callouts: {}, lastTouch: -10,
+      crashed: false, crashT: 0, reportShown: false
+    };
+    if (!P.onGround) this.flight.liftoffRunway = null;
+    this.toasts = []; this.messages = []; this.smoke = [];
+    this.lightningT = 4 + rnd() * 8; this.R.flash = 0;
+    S.stats.flights++; FA.Save.save();
+    this.active = true; this.mode = 'flight';
+    var lbl = rw.ident[end];
+    if (o.start === 'runway') this.say(rw.name + ' · Runway ' + lbl, 'Hold ' + FA.keyLabel('FASTFWD') + ' for full power. At 50 kt press ' + FA.pitchUpKey() + ' to lift off.', 7);
+    else if (o.start === 'final') this.say('Final approach · Runway ' + lbl, 'Follow the glide path lights: two white, two red. Gear is down.', 7);
+    else this.say('Fly to ' + rw.name + ' · Runway ' + lbl, 'Follow the arrow at the top left. Lower the gear (' + FA.keyLabel('PLAYPAUSE') + ') before landing.', 7);
+    this.target = { rw: rw, end: end };
+    this.preferRw = rw;
+  };
+
+  Game.prototype.say = function (title, text, dur) { this.messages = [{ title: title, text: text, t: dur || 4 }]; };
+  Game.prototype.toast = function (title, sub, kind) { this.toasts.push({ title: title, sub: sub, kind: kind || 'ach', t: 4.5 }); };
+
+  Game.prototype.award = function (id) {
+    if (FA.Save.unlock(id)) {
+      var d = FA.Save.def(id);
+      this.toast(d.name, d.desc, 'ach');
+      this.A.chime();
+      if (this.flight) (this.flight.earned = this.flight.earned || []).push(id);
+      return true;
+    }
+    return false;
+  };
+
+  // ------------------------------------------------------------------ input
+  Game.prototype.onKey = function (name, down) {
+    var P = this.plane;
+    if (down) this.keys[name] = true; else delete this.keys[name];
+    if (this.mode !== 'flight') return;
+    if (!down) {
+      if (name === 'SELECT' && this.selectDown !== null) {
+        var held = this.time - this.selectDown;
+        if (held < 0.35) { P.flaps = (P.flaps + 1) % 3; this.A.motor(); }
+        this.selectDown = null;
+      }
+      return;
+    }
+    switch (name) {
+      case 'SELECT': this.selectDown = this.time; break;
+      case 'PLAYPAUSE':
+        if (P.onGround) { this.say('Gear', 'The gear stays down on the ground.', 2); break; }
+        P.gearDown = !P.gearDown; this.A.motor(); break;
+      case 'MENU': this.camMode = (this.camMode + 1) % 3; this.camSmooth = null; this.towerPt = null; this.A.click(); break;
+      case 'FASTFWD': P.throttle = Math.min(1, P.throttle + 0.05); break;
+      case 'REWIND': P.throttle = Math.max(0, P.throttle - 0.05); break;
+    }
+  };
+
+  // ------------------------------------------------------------------ update
+  Game.prototype.update = function (dt) {
+    if (!this.active) return;
+    var P = this.plane, K = this.keys, f = this.flight, self = this;
+    this.time += dt;
+    var S = FA.Save.data;
+    if (this.mode === 'flight' && !f.crashed) {
+      // controls
+      var pilot = S.settings.pitchMode === 'pilot';
+      var tp = (K.UP ? 1 : 0) - (K.DOWN ? 1 : 0);
+      if (pilot) tp = -tp;
+      var tr = (K.RIGHT ? 1 : 0) - (K.LEFT ? 1 : 0);
+      this.ctl.pitch += FA.clamp(tp - this.ctl.pitch, -dt * (tp === 0 ? 5 : 2.2), dt * (tp === 0 ? 5 : 2.2));
+      this.ctl.roll += FA.clamp(tr - this.ctl.roll, -dt * 5, dt * 5);
+      this.ctl.assist = S.settings.assist;
+      if (K.FASTFWD) P.throttle = Math.min(1, P.throttle + dt * 0.45);
+      if (K.REWIND) P.throttle = Math.max(0, P.throttle - dt * 0.45);
+      P.brakes = this.selectDown !== null && (this.time - this.selectDown) >= 0.35;
+
+      // wind + turbulence
+      var w = this.wind, t = this.time;
+      var gustK = w.gust * (0.5 + 0.5 * Math.sin(t * 0.37) * Math.sin(t * 0.71 + 1.3));
+      var prof = FA.clamp(0.55 + P.agl / 600, 0.55, 1);
+      var ms = (w.kt + gustK) / FA.KT * prof;
+      var turb = this.wx.turb * (0.6 + 0.4 * prof);
+      if (this.world.biome === 'mountains' || this.world.biome === 'arctic') turb += 0.12;
+      var env = { wind: V.scale(w.dir, ms), turb: P.onGround ? turb * 0.3 : turb, world: this.world };
+      this.windNow = { kt: (w.kt + gustK) * prof, from: w.from };
+      this.env.wind = env.wind;
+
+      var steps = Math.max(1, Math.ceil(dt / (1 / 120))), h = dt / steps;
+      for (var i = 0; i < steps; i++) {
+        var ev = P.step(h, this.ctl, env);
+        if (ev) this.handleEvent(ev);
+        if (f.crashed) break;
+      }
+      this.track(dt);
+    } else if (f.crashed) {
+      f.crashT += dt;
+      if (f.crashT > 2.2 && !f.reportShown) { f.reportShown = true; this.mode = 'crash'; if (this.onCrash) this.onCrash(f.crashInfo); }
+    }
+    // smoke
+    for (i = this.smoke.length - 1; i >= 0; i--) {
+      var s = this.smoke[i]; s.t += dt; s.p[1] += dt * (3 + s.t * 2); s.s += dt * 6;
+      if (s.t > 6) this.smoke.splice(i, 1);
+    }
+    if (f.crashed && f.crashT < 4 && Math.random() < dt * 14) {
+      this.smoke.push({ p: [P.pos[0] + (Math.random() - 0.5) * 6, P.pos[1], P.pos[2] + (Math.random() - 0.5) * 6], s: 6, t: 0 });
+    }
+    // lightning
+    if (this.wx.lightning) {
+      this.lightningT -= dt;
+      if (this.lightningT < 0) {
+        this.lightningT = 7 + this.rnd() * 12; this.flashSeq = 0.45;
+        this.A.thunder(0.6 + this.rnd() * 2.5, 0.6 + this.rnd() * 0.4);
+      }
+      if (this.flashSeq > 0) {
+        this.flashSeq -= dt;
+        var fs = this.flashSeq;
+        this.R.flash = (fs > 0.32 || (fs > 0.12 && fs < 0.22)) ? 0.9 : Math.max(0, this.R.flash - dt * 5);
+      } else this.R.flash = Math.max(0, this.R.flash - dt * 5);
+    }
+    // toasts/messages timers
+    this.toasts.forEach(function (q, k) { if (k === 0) q.t -= dt; });
+    if (this.toasts.length && this.toasts[0].t <= 0) this.toasts.shift();
+    this.messages.forEach(function (q) { q.t -= dt; });
+    this.messages = this.messages.filter(function (q) { return q.t > 0; });
+  };
+
+  // ------------------------------------------------------------------ events: touchdown / liftoff
+  Game.prototype.handleEvent = function (ev) {
+    var f = this.flight, P = this.plane, W = this.world;
+    if (ev.type === 'liftoff') {
+      f.airborneSince = this.time;
+      var r = W.runwayAt(P.pos[0], P.pos[2]);
+      if (!f.everAirborne || f.landing) f.liftoffRunway = r ? r.rw : null;
+      f.everAirborne = true;
+      return;
+    }
+    if (ev.type !== 'touchdown') return;
+    var airTime = f.airborneSince === null ? 0 : this.time - f.airborneSince;
+    var bounce = airTime < 2.5 && (this.time - f.lastTouch) < 6;
+    f.lastTouch = this.time;
+    var fpm = ev.vs * FA.FPM, bank = Math.abs(ev.bank) / D, pitch = ev.pitch / D, kt = ev.gs * FA.KT;
+    var rwHit = W.runwayAt(ev.x, ev.z);
+    // ---- crash checks ----
+    var why = null;
+    if (ev.surface === 'water') why = 'You landed in the water.';
+    else if (!ev.gear) why = 'Gear-up landing. Lower the gear with ' + FA.keyLabel('PLAYPAUSE') + ' before touchdown.';
+    else if (ev.vs > 4.2) why = 'Hit the ground too hard (' + FA.fmtInt(fpm) + ' fpm). Aim for under 500 fpm.';
+    else if (bank > 12) why = 'A wingtip hit the ground. Keep the wings level when you touch down.';
+    else if (pitch < -6) why = 'Nose-first impact. Raise the nose slightly just before touchdown.';
+    else if (kt > 125) why = 'Touched down far too fast (' + Math.round(kt) + ' kt).';
+    else if (!rwHit && (ev.slope > 0.18 || kt > 55)) why = 'Crashed into rough terrain.';
+    if (why) { this.crash(why); return; }
+    if (bounce && f.landing) { f.landing.bounced = true; this.A.touchdown(0.5); return; }
+    if (!f.everAirborne || airTime < 1.5) { this.A.touchdown(0.3); return; }
+    this.A.touchdown(FA.clamp(ev.vs / 3, 0.2, 1));
+
+    // ---- valid landing ----
+    var L = { fpm: fpm, kt: kt, ias: ev.ias * FA.KT, bank: bank, onRunway: !!rwHit, airport: W.ap.name, earned: [] };
+    f.earned = [];
+    if (rwHit) {
+      var rw = rwHit.rw, hv = FA.hdgVec(ev.hdg), end = (hv[0] * rw.dir[0] + hv[1] * rw.dir[1]) >= 0 ? 0 : 1, s = end === 0 ? 1 : -1;
+      var dist = s * rwHit.along + rw.len / 2, aim = rw.surface === 'asphalt' ? 300 : Math.min(120, rw.len * 0.2);
+      var landHdg = end === 0 ? rw.hdg : (rw.hdg + 180) % 360;
+      var xw = Math.abs(Math.sin((this.wind.from - landHdg) * D)) * this.windNow.kt;
+      var hw = Math.cos((this.wind.from - landHdg) * D) * this.windNow.kt;
+      L.rw = rw; L.end = end; L.ident = rw.ident[end]; L.dist = dist; L.aim = aim; L.offset = s * rwHit.across;
+      L.crosswind = xw; L.headwind = hw; L.runwayName = rw.name; L.surface = rw.surface;
+      // score
+      var sc = 0;
+      sc += fpm < 60 ? 400 : fpm < 120 ? 370 : fpm < 240 ? 320 : fpm < 400 ? 230 : fpm < 600 ? 120 : 40;
+      var off = Math.abs(L.offset);
+      sc += off < 2 ? 200 : off < 4 ? 160 : off < 8 ? 100 : 30;
+      var tdz = Math.abs(dist - aim);
+      sc += tdz < 60 ? 200 : tdz < 200 ? 150 : (dist > 0 && dist < rw.len * 0.5) ? 80 : 20;
+      sc += bank < 2 ? 100 : bank < 5 ? 70 : 30;
+      var vref = 62; // kt
+      sc += (L.ias > vref * 0.85 && L.ias < vref * 1.15) ? 100 : (L.ias < vref * 1.3 ? 60 : 30);
+      L.score = sc;
+      L.grade = sc >= 860 ? 'A' : sc >= 720 ? 'B' : sc >= 560 ? 'C' : sc >= 400 ? 'D' : 'F';
+      // achievements
+      var st = FA.Save.data.stats;
+      st.landings++;
+      if (st.softest === null || fpm < st.softest) st.softest = Math.max(0, Math.round(fpm));
+      st.airports[W.ap.id] = 1;
+      if (L.grade === 'A') st.aStreak++; else st.aStreak = 0;
+      FA.Save.save();
+      this.award('wheels_down');
+      if (fpm < 60) this.award('butter');
+      if (st.aStreak >= 3) this.award('smooth_operator');
+      if (off < 1.83) this.award('centerline');
+      if (rw.surface === 'asphalt' && tdz < 30) this.award('on_numbers');
+      if (this.wx.precip === 'rain') this.award('rain');
+      if (this.wx.precip === 'snow') this.award('snow');
+      if (this.wx.id === 'fog') this.award('fog');
+      if (this.wx.id === 'storm') this.award('storm');
+      if (xw >= 10) this.award('crosswind');
+      if (this.tm.id === 'night') this.award('night');
+      if (this.tm.id === 'sunset') this.award('sunset');
+      if (Object.keys(st.airports).length >= 5) this.award('globetrotter');
+      if (rw.surface !== 'asphalt') this.award('bush_pilot');
+      if (f.liftoffRunway && f.liftoffRunway !== rw) this.award('hopper');
+      this.toast('Touchdown · ' + Math.round(fpm) + ' fpm', 'Grade ' + L.grade + ' · ' + this.offsetText(L.offset) + ' · score ' + sc, 'land');
+    } else {
+      L.grade = '—'; L.score = 0;
+      this.toast('Off-field landing', 'Not on a runway, so it does not count', 'land');
+    }
+    L.earned = f.earned;
+    f.landing = L;
+    f.rollout = { t: 0 };
+    f.stoppedT = 0;
+  };
+
+  Game.prototype.offsetText = function (m) {
+    var ft = Math.abs(m) * FA.FT;
+    if (ft < 1) return 'on centerline';
+    return Math.round(ft) + ' ft ' + (m < 0 ? 'left' : 'right');
+  };
+
+  Game.prototype.crash = function (why) {
+    var f = this.flight, P = this.plane;
+    f.crashed = true; f.crashT = 0; f.crashInfo = { reason: why };
+    P.vel = [0, 0, 0]; P.engine = 0; P.throttle = 0;
+    FA.Save.data.stats.crashes++; FA.Save.data.stats.aStreak = 0; FA.Save.save();
+    this.A.crash(); this.R.flash = 0.6;
+    this.shake = 1.2;
+  };
+
+  // ------------------------------------------------------------------ per-frame tracking (achievements, rollout)
+  Game.prototype.track = function (dt) {
+    var P = this.plane, f = this.flight, e = P.euler(), kt = P.ias * FA.KT, W = this.world;
+    if (!P.onGround) FA.Save.data.stats.flightTime += dt;
+    // first flight
+    if (!P.onGround && f.airborneSince !== null && this.time - f.airborneSince > 3 && P.agl > 10 && !f.firstFlightDone) {
+      f.firstFlightDone = true;
+      if (f.startedOnGround || f.landing) this.award('first_flight');
+    }
+    if (P.pos[1] * FA.FT > 10000) this.award('high_flyer');
+    if (kt >= 160) this.award('speed');
+    // barrel roll
+    if (!P.onGround) {
+      if (Math.abs(P.p) > 0.4) { f.rollAcc += P.p * dt; f.rollIdle = 0; }
+      else { f.rollIdle += dt; if (f.rollIdle > 1.5) f.rollAcc = 0; }
+      if (Math.abs(f.rollAcc) >= Math.PI * 2 - 0.1) { this.award('barrel_roll'); f.rollAcc = 0; }
+      // loop: nose up through vertical, inverted, nose down, level again
+      var L = f.loop; L.t += dt;
+      if (L.stage > 0 && L.t > 30) { L.stage = 0; }
+      if (L.stage === 0 && P.f[1] > 0.85) { L.stage = 1; L.t = 0; }
+      else if (L.stage === 1 && P.u[1] < -0.5) L.stage = 2;
+      else if (L.stage === 2 && P.f[1] < -0.6) L.stage = 3;
+      else if (L.stage === 3 && Math.abs(P.f[1]) < 0.4 && P.u[1] > 0.6) { this.award('loop'); L.stage = 0; }
+      // stall recovery
+      if (P.stalled && P.agl > 152 && !f.stall) f.stall = { t: 0 };
+      if (f.stall) {
+        if (P.stalled) f.stall.t = 0; else f.stall.t += dt;
+        if (f.stall.t > 2.5 && P.ias > P.stallSpeed() * 1.15 && P.agl > 40) { this.award('stall_recovery'); f.stall = null; }
+      }
+      // low pass over a runway
+      var rh = W.runwayAt(P.pos[0], P.pos[2]);
+      if (rh && P.agl < 15.2 && kt >= 80) f.lowPass = { t: this.time };
+      if (f.lowPass && this.time - f.lowPass.t > 2.5) {
+        if (this.time - f.lastTouch > 4) this.award('low_pass');
+        f.lowPass = null;
+      }
+      // altitude callouts on approach
+      if (P.vel[1] < -0.5 && P.gearPos > 0.9) {
+        var feet = P.agl * FA.FT, marks = [500, 100, 50, 30, 20, 10];
+        for (var i = 0; i < marks.length; i++) {
+          var m = marks[i];
+          if (feet < m && feet > m - 25 && !f.callouts[m]) { f.callouts[m] = this.time; this.callout = { text: String(m), t: 1.2 }; this.A.beep(); }
+        }
+      } else if (P.agl * FA.FT > 600) f.callouts = {};
+    }
+    if (this.callout) { this.callout.t -= dt; if (this.callout.t <= 0) this.callout = null; }
+    // rollout after a landing
+    if (f.landing && f.rollout) {
+      if (!P.onGround) {
+        if (P.agl > 15 && this.time - f.lastTouch > 2) {
+          if (f.landing.onRunway) this.award('touch_go');
+          f.landing = null; f.rollout = null; f.liftoffRunway = null;
+          var rr = W.runwayAt(P.pos[0], P.pos[2]);
+          f.firstFlightDone = true;
+        }
+      } else {
+        var gs = V.len([P.vel[0], 0, P.vel[2]]);
+        if (gs < 1.0) f.stoppedT += dt; else f.stoppedT = 0;
+        if (f.stoppedT > 1.0 && !f.reportShown) {
+          var onRw = W.runwayAt(P.pos[0], P.pos[2]);
+          if (onRw && f.landing.onRunway) { this.award('full_stop'); f.landing.stopDist = (f.landing.stopDist || 0); }
+          f.landing.stoppedOnRunway = !!onRw;
+          f.landing.earned = f.earned || [];
+          f.reportShown = true;
+          this.mode = 'report';
+          if (this.onReport) this.onReport(f.landing);
+        }
+      }
+    }
+    if (f.landing && P.onGround && f.landing.rw) {
+      var l = W.local(f.landing.rw, P.pos[0], P.pos[2]);
+      f.landing.stopDist = Math.max(0, (f.landing.end === 0 ? l.along : -l.along) + f.landing.rw.len / 2 - f.landing.dist);
+    }
+  };
+
+  // ------------------------------------------------------------------ target runway + approach info
+  Game.prototype.updateTarget = function () {
+    var P = this.plane, W = this.world, best = null, fh = V.norm([P.f[0], 0, P.f[2]]), self = this;
+    W.runways.forEach(function (rw) {
+      for (var end = 0; end < 2; end++) {
+        var s = end === 0 ? 1 : -1, th = W.toWorld(rw, s * (-rw.len / 2), 0);
+        var dx = th[0] - P.pos[0], dz = th[1] - P.pos[2], d = Math.sqrt(dx * dx + dz * dz);
+        var align = fh[0] * rw.dir[0] * s + fh[2] * rw.dir[1] * s;
+        var score = d + (1 - align) * 2500 + (rw.main ? 0 : 1500) - (rw === self.preferRw ? 4000 : 0);
+        if (!best || score < best.score) best = { rw: rw, end: end, score: score, dist: d, th: th };
+      }
+    });
+    if (P.onGround) { var r = W.runwayAt(P.pos[0], P.pos[2]); if (r) { var al = fh[0] * r.rw.dir[0] + fh[2] * r.rw.dir[1]; best.rw = r.rw; best.end = al >= 0 ? 0 : 1; } }
+    var rw = best.rw, end = best.end, s = end === 0 ? 1 : -1, aim = rw.surface === 'asphalt' ? 300 : Math.min(120, rw.len * 0.2);
+    var th = W.toWorld(rw, s * (-rw.len / 2), 0), l = W.local(rw, P.pos[0], P.pos[2]);
+    var distAim = -(s * l.along - (-rw.len / 2 + aim)), lateral = s * l.across;
+    var dx = th[0] - P.pos[0], dz = th[1] - P.pos[2];
+    var t = { rw: rw, end: end, ident: rw.ident[end], dist: Math.sqrt(dx * dx + dz * dz), brg: FA.vecHdg(dx, dz), landHdg: end === 0 ? rw.hdg : (rw.hdg + 180) % 360 };
+    if (distAim > 150 && distAim < 14000 && Math.abs(lateral) < distAim * 0.6 + 200 && !P.onGround) {
+      var gsAng = Math.atan2(P.pos[1] - 1.35 - rw.elev, distAim) / D;
+      t.gs = FA.clamp((gsAng - 3) / 0.7, -2.5, 2.5);       // dots, + = high
+      t.loc = FA.clamp(Math.atan2(lateral, distAim) / D / 1.25, -2.5, 2.5); // dots, + = right of centerline
+    }
+    this.target = t;
+    return t;
+  };
+
+  // ------------------------------------------------------------------ camera
+  Game.prototype.camera = function (dt) {
+    var P = this.plane, W = this.world, cam;
+    var shake = this.flight && this.flight.crashed ? Math.max(0, 1 - this.flight.crashT / 1.5) : 0;
+    if (this.camMode === 1) {
+      var c5 = Math.cos(5 * D), s5 = Math.sin(5 * D);
+      var f = V.norm(V.sub(V.scale(P.f, c5), V.scale(P.u, s5))), u = V.norm(V.add(V.scale(P.u, c5), V.scale(P.f, s5)));
+      var eye = V.add(V.add(V.add(P.pos, V.scale(P.u, 0.78)), V.scale(P.f, 1.3)), V.scale(P.r, -0.3));
+      cam = { pos: eye, r: P.r, u: u, f: f, fov: 62 * D, near: 0.35 };
+    } else if (this.camMode === 0) {
+      var vh = V.len([P.vel[0], 0, P.vel[2]]) > 8 ? V.norm([P.vel[0], 0, P.vel[2]]) : V.norm([P.f[0], 0, P.f[2]]);
+      var back = V.norm(V.add(V.scale(vh, 0.6), V.scale(P.f, 0.4)));
+      var want = V.add(V.sub(P.pos, V.scale(back, 19)), [0, 4.5, 0]);
+      if (!this.camSmooth) this.camSmooth = want;
+      var k = 1 - Math.exp(-dt * 4);
+      this.camSmooth = V.lerp(this.camSmooth, want, k);
+      var gh = W.groundAt(this.camSmooth[0], this.camSmooth[2]) + 2;
+      if (this.camSmooth[1] < gh) this.camSmooth[1] = gh;
+      var look = V.add(V.add(P.pos, V.scale(P.f, 7)), V.scale(P.u, 1.2));
+      var b = FA.basisLookAt(this.camSmooth, look, V.norm(V.lerp([0, 1, 0], P.u, 0.2)));
+      cam = { pos: this.camSmooth, r: b.r, u: b.u, f: b.f, fov: 55 * D, near: 1.5 };
+    } else {
+      // tower when near the main runway, otherwise a fly-by camera
+      var main = W.runways[0], tp = W.towerTop;
+      var dT = tp ? V.len(V.sub(tp, P.pos)) : 1e9, pt;
+      if (dT < 4500) pt = V.add(tp, [0, 2, 0]);
+      else {
+        var ahead = V.norm(V.len(P.vel) > 5 ? P.vel : P.f);
+        if (!this.towerPt || V.dot(V.sub(P.pos, this.towerPt), ahead) > 350 || V.len(V.sub(P.pos, this.towerPt)) > 1500) {
+          var q = V.add(V.add(P.pos, V.scale(ahead, 450)), V.scale(P.r, 55));
+          q[1] = Math.max(q[1] + 8, W.groundAt(q[0], q[2]) + 6);
+          this.towerPt = q;
+        }
+        pt = this.towerPt;
+      }
+      var dist = V.len(V.sub(P.pos, pt));
+      var bb = FA.basisLookAt(pt, P.pos, [0, 1, 0]);
+      cam = { pos: pt, r: bb.r, u: bb.u, f: bb.f, fov: FA.clamp(2 * Math.atan(22 / Math.max(dist, 1)), 4 * D, 55 * D), near: 2 };
+    }
+    if (shake > 0 || (this.wx && this.wx.turb > 0.5 && !P.onGround && this.camMode === 1)) {
+      var amp = shake * 0.6 + (this.camMode === 1 ? this.wx.turb * 0.03 : 0), t = this.time;
+      cam.pos = V.add(cam.pos, [Math.sin(t * 37) * amp, Math.sin(t * 43 + 1) * amp, Math.sin(t * 31 + 2) * amp]);
+    }
+    return cam;
+  };
+
+  // ------------------------------------------------------------------ scene for renderer
+  Game.prototype.scene = function (cam) {
+    var P = this.plane, W = this.world, env = this.env, lights = [], i, j;
+    if (env.lightsOn) {
+      var k = env.lightK;
+      for (i = 0; i < W.lights.length; i++) { var L = W.lights[i]; lights.push({ p: L.p, s: L.s, c: [L.c[0] * k, L.c[1] * k, L.c[2] * k, 1] }); }
+      if (env.night) for (i = 0; i < W.houseLights.length; i++) lights.push({ p: W.houseLights[i], s: 1.4, c: [0.9, 0.65, 0.35, 1] });
+      if (W.towerTop) { var bk = (this.time % 2) < 1; lights.push({ p: V.add(W.towerTop, [0, 2.5, 0]), s: 3, c: bk ? [0.3, 1, 0.4, 1] : [1, 1, 0.95, 1] }); }
+    }
+    // PAPI (always on), only visible from the approach side
+    for (i = 0; i < W.papis.length; i++) {
+      var pp = W.papis[i], rw = pp.rw, l = W.local(rw, cam.pos[0], cam.pos[2]), a = pp.dirSign * l.along, pa = -rw.len / 2 + 300;
+      if (a > pa - 30) continue;
+      var ang = Math.atan2(cam.pos[1] - (rw.elev + 1), pa - a) / D;
+      for (j = 0; j < 4; j++) {
+        var white = ang > PAPI_ANG[j];
+        lights.push({ p: pp.lights[j], s: 2.2, c: white ? [1.6, 1.6, 1.6, 1] : [1.7, 0.18, 0.12, 1] });
+      }
+    }
+    // aircraft lights
+    var showPlane = this.camMode !== 1;
+    if ((env.lightsOn || env.night) && showPlane) {
+      var nav = this.R.planeInfo.navLights, strobe = (this.time % 1.2) < 0.08;
+      for (i = 0; i < nav.length; i++) {
+        var m = nav[i].p, wp = V.add(V.add(V.add(P.pos, V.scale(P.r, m[0])), V.scale(P.u, m[1])), V.scale(P.f, -m[2]));
+        lights.push({ p: wp, s: 0.5, c: nav[i].c.concat([1]) });
+        if (strobe && i < 2) lights.push({ p: wp, s: 1.4, c: [2, 2, 2, 1] });
+      }
+    }
+    if (this.flight && this.flight.crashed && this.flight.crashT < 5) {
+      var fk = 1 - this.flight.crashT / 5;
+      lights.push({ p: V.add(P.pos, [0, 2, 0]), s: 9 * fk + 2, c: [2.0 * fk, 0.8 * fk, 0.2 * fk, 1] });
+    }
+    var landLight = null;
+    if (env.night || this.wx.vis < 5000) landLight = { pos: V.add(P.pos, V.scale(P.f, 2)), dir: V.norm(V.sub(P.f, V.scale(P.u, 0.12))), k: env.night ? 1.6 : 0.5 };
+    var plane = { pos: P.pos, r: P.r, u: P.u, f: P.f, vel: P.vel, gearPos: P.gearPos, propAngle: P.propAngle, agl: P.agl,
+      shadowY: W.groundAt(P.pos[0], P.pos[2]) };
+    if (this.flight && this.flight.crashed) showPlane = this.flight.crashT < 0.15 && showPlane;
+    return { plane: plane, showPlane: showPlane, lights: lights, landLight: landLight, smoke: this.smoke };
+  };
+
+  FA.Game = Game;
+})();

@@ -1,0 +1,94 @@
+'use strict';
+// All sounds are synthesized with WebAudio (no audio files).
+FA.Audio = function () { this.ctx = null; this.vol = 0.7; this.active = false; };
+FA.Audio.prototype = {
+  init: function () {
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    try { this.ctx = new AC(); } catch (e) { return; }
+    var c = this.ctx;
+    this.master = c.createGain(); this.master.gain.value = this.vol; this.master.connect(c.destination);
+    // noise source shared by wind, rain and effects
+    var len = c.sampleRate * 2, buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    this.noiseBuf = buf;
+    // engine
+    this.engGain = c.createGain(); this.engGain.gain.value = 0;
+    this.engFilter = c.createBiquadFilter(); this.engFilter.type = 'lowpass'; this.engFilter.frequency.value = 600;
+    this.osc1 = c.createOscillator(); this.osc1.type = 'sawtooth'; this.osc1.frequency.value = 40;
+    this.osc2 = c.createOscillator(); this.osc2.type = 'square'; this.osc2.frequency.value = 20;
+    var o2g = c.createGain(); o2g.gain.value = 0.35;
+    this.lfo = c.createOscillator(); this.lfo.frequency.value = 20;
+    this.lfoGain = c.createGain(); this.lfoGain.gain.value = 0.25;
+    var am = c.createGain(); am.gain.value = 0.75;
+    this.lfo.connect(this.lfoGain); this.lfoGain.connect(am.gain);
+    this.osc1.connect(this.engFilter); this.osc2.connect(o2g); o2g.connect(this.engFilter);
+    this.engFilter.connect(am); am.connect(this.engGain); this.engGain.connect(this.master);
+    this.osc1.start(); this.osc2.start(); this.lfo.start();
+    // wind
+    this.wind = this.loopNoise('bandpass', 400, 0.8);
+    // rain
+    this.rain = this.loopNoise('highpass', 1800, 0.5);
+    // stall / warning horn
+    this.horn = c.createOscillator(); this.horn.type = 'square'; this.horn.frequency.value = 430;
+    this.hornGain = c.createGain(); this.hornGain.gain.value = 0;
+    var hf = c.createBiquadFilter(); hf.type = 'lowpass'; hf.frequency.value = 1400;
+    this.horn.connect(hf); hf.connect(this.hornGain); this.hornGain.connect(this.master); this.horn.start();
+  },
+  loopNoise: function (type, freq, q) {
+    var c = this.ctx, src = c.createBufferSource(); src.buffer = this.noiseBuf; src.loop = true;
+    var f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+    var g = c.createGain(); g.gain.value = 0;
+    src.connect(f); f.connect(g); g.connect(this.master); src.start();
+    return { f: f, g: g };
+  },
+  setVolume: function (v) { this.vol = v; if (this.master) this.master.gain.value = v; },
+  set: function (param, value, tc) {
+    if (!this.ctx) return;
+    param.setTargetAtTime(value, this.ctx.currentTime, tc || 0.08);
+  },
+  // s: {active, rpm, ias, cockpit, precip(0..1), horn(bool)}
+  update: function (s) {
+    if (!this.ctx) return;
+    var on = s.active ? 1 : 0, rpm = s.rpm;
+    var f0 = 26 + rpm * 64;
+    this.set(this.osc1.frequency, f0); this.set(this.osc2.frequency, f0 * 0.5);
+    this.set(this.lfo.frequency, f0 * 0.5);
+    this.set(this.engFilter.frequency, 280 + rpm * 1500);
+    this.set(this.engGain.gain, on * (0.05 + rpm * 0.13) * (s.cockpit ? 1.25 : 0.8));
+    var w = FA.clamp(s.ias / 75, 0, 1.4);
+    this.set(this.wind.f.frequency, 250 + s.ias * 14);
+    this.set(this.wind.g.gain, on * w * w * (s.cockpit ? 0.12 : 0.22));
+    this.set(this.rain.g.gain, on * s.precip * (s.cockpit ? 0.09 : 0.05));
+    this.set(this.hornGain.gain, on && s.horn ? 0.05 : 0, 0.02);
+  },
+  silence: function () { this.update({ active: false, rpm: 0, ias: 0, precip: 0, horn: false }); },
+  burst: function (type, freq, q, dur, vol, attack) {
+    if (!this.ctx) return;
+    var c = this.ctx, t = c.currentTime, src = c.createBufferSource(); src.buffer = this.noiseBuf;
+    var f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+    var g = c.createGain(); g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + (attack || 0.01));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f); f.connect(g); g.connect(this.master); src.start(t, Math.random()); src.stop(t + dur + 0.1);
+  },
+  tone: function (freq, dur, vol, type, delay) {
+    if (!this.ctx) return;
+    var c = this.ctx, t = c.currentTime + (delay || 0), o = c.createOscillator(), g = c.createGain();
+    o.type = type || 'sine'; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur + 0.05);
+  },
+  touchdown: function (k) { this.burst('bandpass', 1900, 2, 0.35, 0.18 * k + 0.05); this.tone(70, 0.25, 0.25 * k, 'sine'); },
+  crash: function () { this.burst('lowpass', 500, 0.7, 2.2, 0.9, 0.02); this.burst('lowpass', 120, 0.7, 3.0, 0.8, 0.05); },
+  thunder: function (delay, k) {
+    var self = this;
+    setTimeout(function () { self.burst('lowpass', 160, 0.6, 3.5, 0.55 * k, 0.25); self.burst('lowpass', 70, 0.6, 4.0, 0.5 * k, 0.4); }, delay * 1000);
+  },
+  chime: function () { this.tone(880, 0.25, 0.18); this.tone(1318, 0.45, 0.16, 'sine', 0.12); },
+  click: function () { this.tone(720, 0.05, 0.08, 'triangle'); },
+  move: function () { this.tone(520, 0.035, 0.05, 'triangle'); },
+  beep: function () { this.tone(1000, 0.08, 0.07, 'square'); },
+  motor: function () { this.tone(140, 0.7, 0.04, 'sawtooth'); }
+};
