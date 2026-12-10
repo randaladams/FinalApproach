@@ -262,6 +262,21 @@
       text(x, m.text, 640, 140, '500 17px ' + SANS, '#B4C3D6', 'center');
       x.restore();
     }
+    // tower radio caption (optional feature, see radio.js)
+    var rc = FA.radio && FA.radio.caption;
+    if (rc) {
+      x.font = '500 17px ' + SANS;
+      var words = rc.text.split(' '), lines = [''], maxW = 420;
+      words.forEach(function (wd) { var tl = lines[lines.length - 1]; if (x.measureText(tl + ' ' + wd).width > maxW && tl) lines.push(wd); else lines[lines.length - 1] = tl ? tl + ' ' + wd : wd; });
+      if (lines.length > 5) { lines = lines.slice(0, 5); lines[4] += '…'; }
+      var bh = 34 + lines.length * 23, by = 548 - bh, live = !!(FA.radio.current);
+      x.save(); x.globalAlpha = live ? 1 : FA.clamp(rc.hold / 1.2, 0, 1);
+      panel(x, 32, by, 455, bh, 12, 'rgba(10,20,36,0.86)');
+      x.fillStyle = live ? '#7FE3A0' : '#7F92AB'; x.beginPath(); x.arc(52, by + 20, 5, 0, Math.PI * 2); x.fill();
+      text(x, 'TOWER', 64, by + 25, '700 12px ' + SANS, live ? '#7FE3A0' : '#9AACC4');
+      lines.forEach(function (ln, i) { text(x, ln, 48, by + 50 + i * 23, '500 17px ' + SANS, TX); });
+      x.restore();
+    }
     if (g.callout) {
       panel(x, 590, 440, 100, 50, 10, 'rgba(5,10,20,0.66)');
       text(x, g.callout.text, 640, 476, 'bold 30px ' + SANS, TX, 'center');

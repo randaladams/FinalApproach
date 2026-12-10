@@ -16,6 +16,7 @@
   A.setVolumes(S.settings);
   G = new FA.Game(R, A);
   FA.debugGame = G;
+  if (FA.Radio) FA.radio = new FA.Radio(A); // tower radio (optional feature, see radio.js)
   H = new FA.HUD(hudc);
   U = new FA.UI(uiRoot, G, A);
   G.onReport = function (L) { U.show('report', L); };
@@ -37,7 +38,7 @@
 
   // ---- input
   function pause() {
-    if (G.active && G.mode === 'flight' && !U.visible()) { G.mode = 'paused'; A.silence(); U.show('pause'); }
+    if (G.active && G.mode === 'flight' && !U.visible()) { G.mode = 'paused'; A.silence(); if (FA.radio) FA.radio.silence(); U.show('pause'); }
   }
   window.FA_pause = pause;
   function handleKey(name, down) {
@@ -80,9 +81,10 @@
     FA.stats.frames++; FA.stats.t += dt;
     if (FA.stats.t > 1) { FA.stats.fps = FA.stats.frames / FA.stats.t; FA.stats.frames = 0; FA.stats.t = 0; }
     try {
-      if (!G.active) { if (hudWasOn) { H.clear(); hudWasOn = false; } return; }
+      if (!G.active) { if (hudWasOn) { H.clear(); hudWasOn = false; } if (FA.radio && FA.radio.f) { FA.radio.silence(); FA.radio.f = null; } return; }
       var running = G.mode !== 'paused';
       if (running) G.update(dt);
+      if (FA.radio && running) FA.radio.update(G, dt);
       var cam = G.camera(running ? dt : 0);
       R.render(cam, G.scene(cam), G.env, running ? dt : 0);
       if (G.mode === 'flight' && !U.visible()) { H.draw(G); hudWasOn = true; }

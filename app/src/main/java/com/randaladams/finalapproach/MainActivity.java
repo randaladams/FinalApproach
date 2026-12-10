@@ -3,6 +3,8 @@ package com.randaladams.finalapproach;
 import android.app.Activity;
 import android.os.Build;
 import android.os.Bundle;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
@@ -12,6 +14,8 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import java.util.Locale;
+
 /**
  * Hosts the game (HTML5 + WebGL in assets/www) full screen and forwards every
  * Fire TV remote / game controller button to the game as FA_key(name, isDown).
@@ -19,6 +23,10 @@ import android.webkit.WebViewClient;
 public class MainActivity extends Activity {
 
     private WebView web;
+
+    // Tower radio voice (optional feature; see assets/www/js/radio.js)
+    private TextToSpeech tts;
+    private volatile boolean ttsReady = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -46,6 +54,37 @@ public class MainActivity extends Activity {
         setContentView(web);
         hideSystemUi();
         web.loadUrl("file:///android_asset/www/index.html");
+        initVoice();
+    }
+
+    private void initVoice() {
+        try {
+            tts = new TextToSpeech(this, new TextToSpeech.OnInitListener() {
+                @Override
+                public void onInit(int status) {
+                    if (status != TextToSpeech.SUCCESS || tts == null) return;
+                    int r = tts.setLanguage(Locale.US);
+                    ttsReady = r != TextToSpeech.LANG_MISSING_DATA && r != TextToSpeech.LANG_NOT_SUPPORTED;
+                    tts.setSpeechRate(1.05f);
+                    tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                        @Override public void onStart(String id) { }
+                        @Override public void onDone(String id) { radioDone(id); }
+                        @Override public void onError(String id) { radioDone(id); }
+                    });
+                }
+            });
+        } catch (Exception e) {
+            tts = null; // no voice engine: the game shows captions only
+        }
+    }
+
+    private void radioDone(final String id) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (web != null) web.evaluateJavascript("window.FA_radioDone&&FA_radioDone('" + id.replace("'", "") + "')", null);
+            }
+        });
     }
 
     private void hideSystemUi() {
@@ -109,6 +148,7 @@ public class MainActivity extends Activity {
             web.evaluateJavascript("window.FA_pause&&FA_pause()", null);
             web.onPause();
         }
+        if (tts != null) tts.stop();
         super.onPause();
     }
 
@@ -127,6 +167,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (tts != null) { tts.stop(); tts.shutdown(); tts = null; }
         if (web != null) {
             web.destroy();
             web = null;
@@ -135,6 +176,20 @@ public class MainActivity extends Activity {
     }
 
     private class Bridge {
+        @JavascriptInterface
+        public boolean ttsAvailable() { return ttsReady; }
+
+        @JavascriptInterface
+        public void speak(String text, float volume, String id) {
+            if (!ttsReady || tts == null) return;
+            Bundle p = new Bundle();
+            p.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, Math.max(0f, Math.min(1f, volume)));
+            tts.speak(text, TextToSpeech.QUEUE_FLUSH, p, id);
+        }
+
+        @JavascriptInterface
+        public void stopSpeaking() { if (tts != null) tts.stop(); }
+
         @JavascriptInterface
         public void exit() {
             runOnUiThread(new Runnable() {

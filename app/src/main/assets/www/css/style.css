@@ -85,3 +85,4 @@ html, body {
 .earned .badge { width: 44px; height: 44px; border-radius: 10px; background: #FFB547; display: flex; align-items: center; justify-content: center; }
 
 .loading { position: absolute; left: 0; right: 0; bottom: 120px; text-align: center; font-size: 22px; color: #9BE7F7; }
+#rows > * { flex-shrink: 0; }

@@ -311,10 +311,11 @@ FA.pitchUpKey = function () { return FA.Save.data.settings.pitchMode === 'pilot'
       var self = this, S = FA.Save.data.settings; s.from = o.from || s.from || 'main';
       s.el.className = 'screen ' + (s.from === 'pause' ? 'dim' : 'solid') + ' on';
       s.el.innerHTML = '<div style="position:absolute;left:64px;top:40px" class="h1">Settings</div>' +
-        '<div id="rows" style="position:absolute;left:64px;top:96px;width:720px;display:flex;flex-direction:column;gap:6px"></div>' +
+        '<div id="rows" style="position:absolute;left:64px;top:96px;width:720px;height:560px;overflow:hidden;display:flex;flex-direction:column;gap:6px;padding:4px 0;box-sizing:border-box"></div>' +
         '<div id="note" style="position:absolute;left:840px;top:116px;width:376px;font-size:16px;line-height:1.5;color:#B4C3D6"></div>' +
         hints(['move', 'change', 'back']);
       var rows = s.el.querySelector('#rows'), note = s.el.querySelector('#note');
+      s.scroller = rows;
       var q = ['Performance (960×540)', 'Balanced (1280×720)', 'Sharp (1920×1080)'];
       var defs = [
         ['PITCH CONTROL', function () { return S.pitchMode === 'pilot' ? 'Pilot: Up = nose down' : 'Arcade: Up = nose up'; }, function () { S.pitchMode = S.pitchMode === 'pilot' ? 'arcade' : 'pilot'; },
@@ -334,6 +335,10 @@ FA.pitchUpKey = function () { return FA.Save.data.settings.pitchMode === 'pilot'
           'How far out final approach practice starts (Quick Landing, Start from: Final approach, and Jump to final approach). Close is about 40 seconds to touchdown, Far about 3 minutes.'],
         ['GLIDE PATH RINGS', function () { return S.rings ? 'On' : 'Off'; }, function () { S.rings = !S.rings; },
           'Shows rings along the ideal descent to the runway. Fly through them: the next ring is amber, rings you make turn green, misses turn red.'],
+        ['TOWER RADIO', function () { return S.radio !== false ? 'On' : 'Off'; }, function () { S.radio = S.radio === false; if (!S.radio && FA.radio) FA.radio.silence(); },
+          'A friendly tower controller talks to you during the flight: clearances, wind, weather, tips and a little small talk. Calls are also shown as captions.'],
+        ['TOWER RADIO VOLUME', function () { return (S.volRadio === undefined ? 8 : S.volRadio) + ' / 10'; }, function (d) { S.volRadio = FA.clamp((S.volRadio === undefined ? 8 : S.volRadio) + d, 0, 10); self.A.setVolumes(S); self.A.radioClick(); },
+          'Volume of the tower voice and radio clicks. At 0 you still get the captions.'],
         ['LIGHTNING', function () { return S.lightning === 'off' ? 'Off' : 'On'; }, function () { S.lightning = S.lightning === 'off' ? 'soft' : 'off'; },
           'In thunderstorms, lightning bolts appear out in the sky (the screen does not flash). Turn them off if you prefer; you will still hear the thunder.']
       ];

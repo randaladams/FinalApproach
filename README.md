@@ -46,6 +46,7 @@ A Fire TV game controller also works: A = Select, B = Back, X = gear, Y = camera
 - **Weather:** clear, cloudy, gusty crosswind, rain, fog, snow and thunderstorms (with lightning). **Time of day:** day, sunset and night (lit runways).
 - **Starting points:** on the runway, on final approach, or in the air.
 - **Practice settings:** approach distance (Close 1 NM, Mid 2 NM, Far 4 NM) and optional glide path rings to fly through (the next ring is amber, rings you make turn green, misses turn red).
+- **Tower radio:** a friendly tower controller talks to you (using the Fire TV's text-to-speech voice) with clearances, live wind and weather, approach tips, landing reactions and some small talk. Calls are captioned on screen. Turn it off or change its volume in Settings. All of it lives in `js/radio.js`; the version before it is on the `pre-tower-voice` branch.
 - **Landing help:** glide path lights (two white and two red means you're on the right descent path), an approach guide on the HUD, altitude call-outs, and stall / gear / pull-up warnings.
 - **Landing report:** grades A to F on touchdown rate, centerline, touchdown point, bank angle and speed.
 - **24 achievements** in four groups: Flying, Landings, Weather and Explorer. They are saved on the device.
