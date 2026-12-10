@@ -16,6 +16,14 @@
   function text(x, s, X, y, font, col, align) { x.font = font; x.fillStyle = col; x.textAlign = align || 'left'; x.fillText(s, X, y); }
 
   HUD.prototype.clear = function () { this.x.clearRect(0, 0, 1280, 720); };
+  // Replace the instrument layer with a brand-new canvas. After the Fire TV home screen the old
+  // canvas layer can get stuck flickering; a fresh one starts clean.
+  HUD.prototype.rebuild = function () {
+    var old = this.c, n = document.createElement('canvas');
+    n.id = 'hud'; n.width = 1280; n.height = 720; n.style.cssText = old.style.cssText;
+    old.parentNode.replaceChild(n, old);
+    this.c = n; this.x = n.getContext('2d');
+  };
 
   HUD.prototype.draw = function (g) {
     var x = this.x, P = g.plane, e = P.euler(), t = g.updateTarget(), cockpit = g.camMode === 1;

@@ -31,15 +31,22 @@
     var w = window.innerWidth, h = window.innerHeight, s = Math.min(w / 1280, h / 720);
     var ox = (w - 1280 * s) / 2, oy = (h - 720 * s) / 2;
     uiRoot.style.transform = 'translate(' + ox + 'px,' + oy + 'px) scale(' + s + ')';
-    hudc.style.left = ox + 'px'; hudc.style.top = oy + 'px'; hudc.style.width = (1280 * s) + 'px'; hudc.style.height = (720 * s) + 'px';
+    var hc = H ? H.c : hudc;
+    hc.style.left = ox + 'px'; hc.style.top = oy + 'px'; hc.style.width = (1280 * s) + 'px'; hc.style.height = (720 * s) + 'px';
     var q = [[960, 540], [1280, 720], [1920, 1080]][FA.Save.data.settings.quality] || [1280, 720];
     var dpr = window.devicePixelRatio || 1, maxW = Math.round(w * dpr), rw = Math.min(q[0], maxW), rh = Math.round(rw * h / w);
     R.resize(rw, rh);
   }
   FA.onQuality = layout;
   // coming back from the Fire TV home screen: re-measure the screen, rebuild the ground around the plane
-  window.FA_resume = function () { layout(); };
-  R.onRestored = function () { layout(); if (G.active && G.world) G.world.tiles.prebuild({ pos: G.plane.pos, f: G.plane.f }, 20000); };
+  var lastResume = 0;
+  window.FA_resume = function () {
+    var now = performance.now();
+    if (now - lastResume < 500) return; lastResume = now;
+    H.rebuild(); layout(); hudWasOn = true;
+  };
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) FA_resume(); });
+  R.onRestored = function () { H.rebuild(); layout(); if (G.active && G.world) G.world.tiles.prebuild({ pos: G.plane.pos, f: G.plane.f }, 20000); };
   window.addEventListener('resize', layout);
   layout();
 
