@@ -139,7 +139,9 @@ FA.pitchUpKey = function () { return FA.Save.data.settings.pitchMode === 'pilot'
       }
     },
     move: function (s, i) {
-      if (i < 0 || i >= s.items.length) return;
+      var n = s.items.length;
+      if (!n) return;
+      i = ((i % n) + n) % n; // wrap around: past the bottom goes to the top, above the top goes to the bottom
       this.A.move(); this.focus(s, i);
     },
 
@@ -295,13 +297,14 @@ FA.pitchUpKey = function () { return FA.Save.data.settings.pitchMode === 'pilot'
             self.build_achievements(s, {}); self.focus(s, 0); return true;
           }
           if (k === 'DOWN') { self.move(s, 1); return true; }
-          return k === 'UP';
+          if (k === 'UP') { self.move(s, s.items.length - 1); return true; }
+          return false;
         }
         var g = i - 1, cols = 4;
-        if (k === 'LEFT' && g % cols > 0) { self.move(s, i - 1); return true; }
-        if (k === 'RIGHT' && g % cols < cols - 1 && i + 1 < s.items.length) { self.move(s, i + 1); return true; }
+        if (k === 'LEFT') { self.move(s, g % cols > 0 ? i - 1 : Math.min(i + cols - 1, s.items.length - 1)); return true; }
+        if (k === 'RIGHT') { self.move(s, g % cols < cols - 1 && i + 1 < s.items.length ? i + 1 : i - (g % cols)); return true; }
         if (k === 'UP') { self.move(s, g < cols ? 0 : i - cols); return true; }
-        if (k === 'DOWN') { if (i + cols < s.items.length) self.move(s, i + cols); else if (Math.floor(g / cols) < Math.floor((s.items.length - 2) / cols)) self.move(s, s.items.length - 1); return true; }
+        if (k === 'DOWN') { if (i + cols < s.items.length) self.move(s, i + cols); else if (Math.floor(g / cols) < Math.floor((s.items.length - 2) / cols)) self.move(s, s.items.length - 1); else self.move(s, 0); return true; }
         return k === 'LEFT' || k === 'RIGHT' || k === 'SELECT';
       };
       s.back = function () { s.index = 0; self.show(s.from); };
