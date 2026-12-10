@@ -32,7 +32,7 @@ New builds install over the old one, and your achievements are kept.
 | D-pad Up / Down | Pitch. Pilot style (default): Up = nose down, Down = nose up. You can flip this in Settings. |
 | D-pad Left / Right | Bank and turn. Steers the nose wheel on the ground. |
 | Fast-forward / Rewind (hold) | Throttle up / down |
-| Select | Tap: cycle flaps (Up, 1, Full). Hold: wheel brakes |
+| Select | In the air: tap to cycle flaps (Up, 1, Full). On the ground: tap to step the brakes Light, Medium, Hard, Off (hold to change flaps). Adding power releases the brakes. |
 | Play/Pause | Landing gear up / down |
 | Menu (three lines) | Camera: chase, cockpit, tower / fly-by |
 | Back | Pause menu |
@@ -45,6 +45,7 @@ A Fire TV game controller also works: A = Select, B = Back, X = gear, Y = camera
 - **Airports:** Greenfield Regional (farmland), Pine Ridge Valley (mountains), Coral Key (island), Red Mesa (high desert) and Glacier Point (snow and fjords). Each has a main runway and a backcountry strip.
 - **Weather:** clear, cloudy, gusty crosswind, rain, fog, snow and thunderstorms (with lightning). **Time of day:** day, sunset and night (lit runways).
 - **Starting points:** on the runway, on final approach, or in the air.
+- **Practice settings:** approach distance (Close 1 NM, Mid 2 NM, Far 4 NM) and optional glide path rings to fly through (the next ring is amber, rings you make turn green, misses turn red).
 - **Landing help:** glide path lights (two white and two red means you're on the right descent path), an approach guide on the HUD, altitude call-outs, and stall / gear / pull-up warnings.
 - **Landing report:** grades A to F on touchdown rate, centerline, touchdown point, bank angle and speed.
 - **24 achievements** in four groups: Flying, Landings, Weather and Explorer. They are saved on the device.

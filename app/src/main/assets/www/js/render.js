@@ -82,6 +82,7 @@
     this.sprBuf = gl.createBuffer();
     this.lineBuf = gl.createBuffer();
     this.dynBuf = gl.createBuffer();
+    this.ringBuf = gl.createBuffer(); this.ringCount = 0;
     this.flash = 0;
   }
 
@@ -392,6 +393,15 @@
         gl.disable(gl.BLEND);
       }
 
+      // ---- glide path rings ----
+      if (this.ringCount && sc.rings) {
+        gl.useProgram(p.p); gl.uniformMatrix4fv(p.u.uM, false, I);
+        gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+        gl.uniform1f(p.u.uUnlit, 1); gl.uniform1f(p.u.uAlpha, 0.85);
+        this.drawLit({ buf: this.ringBuf, count: this.ringCount });
+        gl.uniform1f(p.u.uUnlit, 0); gl.uniform1f(p.u.uAlpha, 1); gl.depthMask(true); gl.disable(gl.BLEND);
+      }
+
       gl.enable(gl.BLEND); gl.depthMask(false);
       // ---- overcast layer ----
       if (this.layerAlt !== null && this.layerAlt !== undefined) {
@@ -455,6 +465,27 @@
       if (this.drops && this.drops.length) this.drawPrecip(cam, vp, env, sc, dt);
 
       gl.depthMask(true); gl.disable(gl.BLEND);
+    },
+
+    setRings: function (list, right) {
+      var gl = this.gl;
+      if (!list) { this.ringCount = 0; return; }
+      var mb = new FA.MeshBuilder(), N = 28, up = [0, 1, 0];
+      var next = null;
+      for (var i = 0; i < list.length; i++) if (list[i].state === 0) { next = list[i]; break; } // next ring ahead (list runs far to near)
+      list.forEach(function (g) {
+        if (g.state === -1) return;
+        var col = g.state === 1 ? [0.45, 0.95, 0.55] : g.state === 2 ? [0.95, 0.45, 0.38] : (g === next ? [1.0, 0.78, 0.30] : [0.36, 0.84, 0.94]);
+        var R = g.r, w = 1.3 + R * 0.08;
+        for (var k = 0; k < N; k++) {
+          var a0 = k / N * Math.PI * 2, a1 = (k + 1) / N * Math.PI * 2;
+          function P(a, rad) { return V.add(g.c, V.add(V.scale(right, Math.cos(a) * rad), V.scale(up, Math.sin(a) * rad))); }
+          mb.quad(P(a0, R - w), P(a1, R - w), P(a1, R), P(a0, R), col);
+        }
+      });
+      var data = mb.array();
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.ringBuf); gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
+      this.ringCount = data.length / 9;
     },
 
     translateScale: function (tr, sc) {

@@ -15,6 +15,7 @@
   try { R = new FA.Renderer(glc); } catch (e) { FA.fatal(e); return; }
   A.setVolumes(S.settings);
   G = new FA.Game(R, A);
+  FA.debugGame = G;
   H = new FA.HUD(hudc);
   U = new FA.UI(uiRoot, G, A);
   G.onReport = function (L) { U.show('report', L); };

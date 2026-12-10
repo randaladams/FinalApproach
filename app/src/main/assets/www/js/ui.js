@@ -72,7 +72,7 @@ FA.pitchUpKey = function () { return FA.Save.data.settings.pitchMode === 'pilot'
     var rows = [
       [104, 'Up / Down: Pitch', pilot ? 'Up = nose down, Down = nose up' : 'Up = nose up, Down = nose down'],
       [176, 'Left / Right: Bank and turn', 'Steers the nose wheel on the ground'],
-      [248, 'Select: Flaps / Brakes', 'Tap to cycle flaps, hold for brakes', true],
+      [248, 'Select: Flaps / Brakes', 'Air: tap for flaps. Ground: tap for brakes', true],
       [312, 'Menu: Camera', 'Chase, cockpit, tower'],
       [380, 'Back: Pause', 'Opens the pause menu'],
       [448, 'Rewind / Fast-forward: Throttle', 'Hold to decrease / increase power'],
@@ -311,7 +311,7 @@ FA.pitchUpKey = function () { return FA.Save.data.settings.pitchMode === 'pilot'
       var self = this, S = FA.Save.data.settings; s.from = o.from || s.from || 'main';
       s.el.className = 'screen ' + (s.from === 'pause' ? 'dim' : 'solid') + ' on';
       s.el.innerHTML = '<div style="position:absolute;left:64px;top:40px" class="h1">Settings</div>' +
-        '<div id="rows" style="position:absolute;left:64px;top:106px;width:720px;display:flex;flex-direction:column;gap:8px"></div>' +
+        '<div id="rows" style="position:absolute;left:64px;top:96px;width:720px;display:flex;flex-direction:column;gap:6px"></div>' +
         '<div id="note" style="position:absolute;left:840px;top:116px;width:376px;font-size:16px;line-height:1.5;color:#B4C3D6"></div>' +
         hints(['move', 'change', 'back']);
       var rows = s.el.querySelector('#rows'), note = s.el.querySelector('#note');
@@ -329,18 +329,23 @@ FA.pitchUpKey = function () { return FA.Save.data.settings.pitchMode === 'pilot'
           'Stall horn, warnings, altitude call-out beeps, touchdowns, gear and flap motors, and menu sounds.'],
         ['GRAPHICS', function () { return q[S.quality]; }, function (d) { S.quality = (S.quality + d + 3) % 3; if (FA.onQuality) FA.onQuality(); },
           'Balanced is smooth on the Fire TV Stick 4K. Try Sharp if it stays smooth, or Performance if it stutters.'],
+        ['APPROACH DISTANCE', function () { return { close: 'Close (1 NM)', mid: 'Mid (2 NM)', far: 'Far (4 NM)' }[S.approachDist]; },
+          function (d) { var o = ['close', 'mid', 'far'], i = o.indexOf(S.approachDist); S.approachDist = o[(i + d + 3) % 3]; },
+          'How far out final approach practice starts (Quick Landing, Start from: Final approach, and Jump to final approach). Close is about 40 seconds to touchdown, Far about 3 minutes.'],
+        ['GLIDE PATH RINGS', function () { return S.rings ? 'On' : 'Off'; }, function () { S.rings = !S.rings; },
+          'Shows rings along the ideal descent to the runway. Fly through them: the next ring is amber, rings you make turn green, misses turn red.'],
         ['LIGHTNING', function () { return S.lightning === 'off' ? 'Off' : 'On'; }, function () { S.lightning = S.lightning === 'off' ? 'soft' : 'off'; },
           'In thunderstorms, lightning bolts appear out in the sky (the screen does not flash). Turn them off if you prefer; you will still hear the thunder.']
       ];
       s.items = defs.map(function (d) {
-        var el = document.createElement('div'); el.className = 'row'; el.style.height = '56px';
+        var el = document.createElement('div'); el.className = 'row'; el.style.height = '48px';
         el.innerHTML = '<span class="lbl" style="width:210px">' + d[0] + '</span><span class="arr">' + FA.icon('left', '#5CD6F0', 22) + '</span><span class="val"></span><span class="arr">' + FA.icon('right', '#5CD6F0', 22) + '</span>';
         rows.appendChild(el);
         var val = el.querySelector('.val'); val.textContent = d[1]();
         function ch(dir) { d[2](dir); FA.Save.save(); val.textContent = d[1](); }
         return { el: el, left: function () { ch(-1); }, right: function () { ch(1); }, select: function () { ch(1); }, onFocus: function () { note.textContent = d[3]; } };
       });
-      var reset = document.createElement('div'); reset.className = 'btn danger'; reset.style.marginTop = '8px'; reset.style.height = '52px';
+      var reset = document.createElement('div'); reset.className = 'btn danger'; reset.style.marginTop = '6px'; reset.style.height = '48px';
       reset.innerHTML = '<span>Reset all progress</span><span class="sub">Achievements and stats</span>';
       rows.appendChild(reset);
       var armed = false;
@@ -361,7 +366,7 @@ FA.pitchUpKey = function () { return FA.Save.data.settings.pitchMode === 'pilot'
       s.el.innerHTML = '<div style="position:absolute;left:64px;top:40px;width:420px;display:flex;flex-direction:column;gap:18px">' +
         '<div class="h1">How to Fly</div>' +
         '<div style="font-size:15px;line-height:1.55;color:#B4C3D6"><b style="color:#FFB547">Take off</b><br>1. Hold Fast-forward for full power.<br>2. At about 50 kt, hold ' + up + ' to raise the nose.<br>3. Climb away, then press Play/Pause to raise the gear.</div>' +
-        '<div style="font-size:15px;line-height:1.55;color:#B4C3D6"><b style="color:#FFB547">Land</b><br>1. Line up with the runway using the arrow and mini-map.<br>2. Gear down (Play/Pause), flaps to Full (tap Select twice).<br>3. Fly about 65 kt. Keep the lights beside the runway two white, two red.<br>4. Just above the runway, cut power and raise the nose a little.<br>5. Hold Select to brake once you\'re down.</div>' +
+        '<div style="font-size:15px;line-height:1.55;color:#B4C3D6"><b style="color:#FFB547">Land</b><br>1. Line up with the runway using the arrow and mini-map.<br>2. Gear down (Play/Pause), flaps to Full (tap Select twice).<br>3. Fly about 65 kt. Keep the lights beside the runway two white, two red.<br>4. Just above the runway, cut power and raise the nose a little.<br>5. Once down, tap Select to brake: light, medium, hard.</div>' +
         '<div style="font-size:14px;color:#9AACC4">Under 300 fpm is a smooth landing. Under 60 fpm is butter.</div></div>' +
         '<div style="position:absolute;left:540px;top:40px;width:676px;height:620px;border-radius:18px;background:rgba(232,238,246,0.05);border:1px solid rgba(232,238,246,0.12)">' +
         '<span style="position:absolute;left:32px;top:24px;font-size:14px;letter-spacing:3px;color:#9BE7F7">REMOTE CONTROLS</span>' + REMOTE_ART + remoteLabels() + '</div>' +
@@ -425,7 +430,7 @@ FA.pitchUpKey = function () { return FA.Save.data.settings.pitchMode === 'pilot'
       var next = soDone ? '' : '<div style="padding:14px 16px;border-radius:12px;background:rgba(232,238,246,0.06);display:flex;flex-direction:column;gap:8px">' +
         '<div style="display:flex;justify-content:space-between;font-size:15px"><span>Smooth Operator</span><span class="mono" style="color:#9BE7F7">' + Math.min(so, 3) + ' / 3</span></div>' +
         '<div class="bar" style="flex:none;height:8px"><div style="width:' + (Math.min(so, 3) / 3 * 100) + '%"></div></div><span style="font-size:13px;color:#9AACC4">Three A-grade landings in a row</span></div>';
-      var sub = L.onRunway ? 'Score ' + L.score + ' · ' + (L.crosswind >= 1 ? Math.round(L.crosswind) + ' kt crosswind' : 'calm crosswind') + (L.bounced ? ' · bounced' : '') : 'Land on a runway for a grade';
+      var sub = L.onRunway ? 'Score ' + L.score + ' · ' + (L.crosswind >= 1 ? Math.round(L.crosswind) + ' kt crosswind' : 'calm crosswind') + (L.bounced ? ' · bounced' : '') + (L.rings ? ' · rings ' + L.rings.hit + '/' + L.rings.total : '') : 'Land on a runway for a grade';
       s.el.innerHTML = '<div style="position:absolute;left:80px;top:56px;display:flex;align-items:center;gap:28px">' +
         '<div class="report-grade" style="background:' + gradeCol + '">' + L.grade + '</div>' +
         '<div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:14px;letter-spacing:3px;color:#9BE7F7">LANDED · ' + esc((L.runwayName || L.airport).toUpperCase()) + (L.ident ? ' RWY ' + L.ident : '') + '</span>' +

@@ -69,6 +69,8 @@ FA.TIMES = [
   { id: 'night', name: 'Night', sunElev: -25, sunAz: 300, moonElev: 35, moonAz: 120 }
 ];
 
+FA.APPROACH_DIST = { close: 1852, mid: 3704, far: 7408 }; // 1, 2 and 4 nautical miles from the aiming point
+
 FA.STARTS = [
   { id: 'runway', name: 'On the runway' },
   { id: 'final', name: 'Final approach' },

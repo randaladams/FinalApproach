@@ -146,8 +146,10 @@
     var gp = P.gearPos, gcol = gp > 0.99 ? GR : (gp < 0.01 ? '#7F92AB' : AM);
     for (var i = 0; i < 3; i++) { x.fillStyle = gcol; x.beginPath(); x.arc(cx + 72 + i * 20, Y + 79, 7, 0, Math.PI * 2); x.fill(); }
     text(x, gp > 0.99 ? 'DOWN' : (gp < 0.01 ? 'UP' : 'MOVING'), cx + 140, Y + 84, '600 14px ' + MONO, gcol);
-    var status = P.brakes ? 'BRAKES ON' : (['Chase', 'Cockpit', 'Tower'][g.camMode] + ' view · Menu to change');
-    text(x, status, cx, Y + 122, '500 14px ' + SANS, P.brakes ? AM : '#B4C3D6');
+    var bl = P.brakeLevel || 0;
+    var status = bl ? 'BRAKES ' + ['', 'LIGHT', 'MEDIUM', 'HARD'][bl] + ' · Select for more'
+      : (P.onGround ? 'Select = brakes · ' : '') + ['Chase', 'Cockpit', 'Tower'][g.camMode] + ' view · Menu to change';
+    text(x, status, cx, Y + 122, (bl ? '700' : '500') + ' 14px ' + SANS, bl ? AM : '#B4C3D6');
   };
 
   HUD.prototype.attitude = function (x, cx, cy, e) {
@@ -183,6 +185,8 @@
     var dy = Y + H / 2 + t.gs * 40;
     x.fillStyle = '#FF66D9'; x.beginPath(); x.moveTo(X + 20, dy - 12); x.lineTo(X + 32, dy); x.lineTo(X + 20, dy + 12); x.lineTo(X + 8, dy); x.closePath(); x.fill();
     text(x, 'GLIDE PATH', X + 20, Y + H + 20, '600 12px ' + SANS, TX, 'center');
+    var rs = FA.Save.data.settings.rings && FA.debugGame ? FA.debugGame.ringScore() : null;
+    if (rs) text(x, 'RINGS ' + rs.hit + '/' + rs.total, X + 20, Y + H + 40, '700 13px ' + MONO, '#7FE3A0', 'center');
     var gsTxt = t.gs > 0.7 ? 'HIGH' : t.gs < -0.7 ? 'LOW' : 'ON PATH';
     text(x, gsTxt, X + 20, Y - 10, '700 13px ' + SANS, t.gs < -1.2 ? RD : (Math.abs(t.gs) <= 0.7 ? GR : AM), 'center');
     // localizer (above the panel): diamond moves left when you are right of centerline

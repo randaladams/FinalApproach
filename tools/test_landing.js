@@ -38,7 +38,7 @@ const fs = require('fs');
       let flared = false;
       for (let i = 0; i < 6000 && G.mode === 'flight'; i++) {
         await wait(16);
-        if (P.onGround) { G.keys = {}; P.throttle = 0; G.selectDown = G.time - 1; if (Math.hypot(P.vel[0], P.vel[2]) < 0.5) break; continue; }
+        if (P.onGround) { G.keys = {}; P.throttle = 0; P.brakeLevel = 3; if (Math.hypot(P.vel[0], P.vel[2]) < 0.5) break; continue; }
         const t = G.target, e = P.euler(), kt = P.ias * FA.KT;
         const keys = {};
         // lateral: bank toward the centerline

@@ -25,7 +25,7 @@
     this.gearDown = o.gear !== false; this.gearPos = this.gearDown ? 1 : 0;
     this.flaps = o.flaps || 0; this.flapPos = this.flaps;
     this.throttle = o.throttle || 0; this.engine = this.throttle;
-    this.brakes = false;
+    this.brakeLevel = 0; // 0 off, 1 light, 2 medium, 3 hard
     this.p = 0; this.q = 0; this.yr = 0;
     this.alpha = 0; this.beta = 0; this.ias = o.speed || 0; this.stalled = false; this.wingDrop = 0;
     this.vhatPrev = null; this.propAngle = 0; this.time = 0; this.vtrim = undefined; this.hdgHold = null;
@@ -192,7 +192,7 @@
       vS *= Math.exp(-dt * 5);
       var surf = this.surface;
       var roll = { asphalt: 0.22, grass: 0.55, snow: 0.4, terrain: 1.2, water: 6 }[surf] || 1;
-      var brake = this.brakes ? ({ asphalt: 4.6, grass: 3.0, snow: 2.0, terrain: 3.0 }[surf] || 3) : 0;
+      var brake = [0, 0.3, 0.6, 1][this.brakeLevel || 0] * ({ asphalt: 4.6, grass: 3.0, snow: 2.0, terrain: 3.0 }[surf] || 3);
       var dec = (roll + brake) * dt;
       if (Math.abs(vF) <= dec) vF = 0; else vF -= Math.sign(vF) * dec;
       this.vel = [fh[0] * vF + rh[0] * vS, this.vel[1], fh[2] * vF + rh[2] * vS];

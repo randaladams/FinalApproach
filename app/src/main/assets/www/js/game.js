@@ -85,9 +85,10 @@
     // never start an approach that runs into terrain: try the other end, otherwise start higher
     var climbOver = 0;
     if (o.start === 'final') {
-      var c0 = this.approachClearance(world, rw, end);
+      var dMax = (FA.APPROACH_DIST[FA.Save.data.settings.approachDist] || 3704) + 400;
+      var c0 = this.approachClearance(world, rw, end, dMax);
       if (c0 < 0) {
-        var c1 = this.approachClearance(world, rw, 1 - end);
+        var c1 = this.approachClearance(world, rw, 1 - end, dMax);
         if (c1 >= 0 && o.end === undefined) end = 1 - end;
         else climbOver = -Math.min(c0, c1 >= 0 ? c0 : c1) ;
       }
@@ -99,10 +100,10 @@
       p = world.toWorld(rw, s * (-rw.len / 2 + 22), 0);
       P.reset({ pos: [p[0], rw.elev + 1.35, p[1]], hdg: landHdg, speed: 0, onGround: true, gear: true, flaps: rw.surface === 'asphalt' ? 0 : 1, throttle: 0 });
     } else if (o.start === 'final') {
-      var Dd = 4800;
+      var Dd = FA.APPROACH_DIST[FA.Save.data.settings.approachDist] || 3704;
       p = world.toWorld(rw, s * (-rw.len / 2 + aim - Dd), 0);
       y = rw.elev + 1.35 + Dd * Math.tan(3 * D) + climbOver;
-      y = Math.max(y, world.groundAt(p[0], p[1]) + 120);
+      y = Math.max(y, world.groundAt(p[0], p[1]) + 50);
       P.reset({ pos: [p[0], y, p[1]], hdg: landHdg, pitch: 1, speed: 36, vs: -36 * Math.tan(3 * D), gear: true, flaps: 1, throttle: 0.36 });
     } else {
       var off = 7000, ang = (landHdg + 180 + 25) % 360, hvv = FA.hdgVec(ang), th = world.toWorld(rw, s * (-rw.len / 2), 0);
@@ -132,6 +133,7 @@
     else this.say('Fly to ' + rw.name + ' · Runway ' + lbl, 'Follow the arrow at the top left. Lower the gear (' + FA.keyLabel('PLAYPAUSE') + ') before landing.', 7);
     this.target = { rw: rw, end: end };
     this.preferRw = rw;
+    this.rings = null;
   };
 
   Game.prototype.makeBolt = function () {
@@ -162,14 +164,51 @@
   };
 
   // smallest margin (m) between the 3-degree glide path and the terrain, minus what's needed; < 0 means blocked
-  Game.prototype.approachClearance = function (world, rw, end) {
+  Game.prototype.approachClearance = function (world, rw, end, dMax) {
     var s = end === 0 ? 1 : -1, aim = rw.surface === 'asphalt' ? 300 : Math.min(120, rw.len * 0.2), worst = 1e9;
-    for (var d = 400; d <= 5200; d += 50) {
+    for (var d = 400; d <= (dMax || 5200); d += 50) {
       var q = world.toWorld(rw, s * (-rw.len / 2 + aim - d), 0), glide = rw.elev + d * Math.tan(3 * D);
       var need = Math.min(90, glide - rw.elev) * 0.6;
       worst = Math.min(worst, glide - world.groundAt(q[0], q[1]) - need);
     }
     return worst;
+  };
+
+  // ---- glide path rings: one every 300 m along the 3-degree path to the target runway ----
+  Game.prototype.updateRings = function () {
+    var P = this.plane, S = FA.Save.data.settings, W = this.world;
+    if (!S.rings || !this.target) { if (this.rings) { this.rings = null; this.R.setRings(null); } return; }
+    if (P.onGround) { if (this.rings && this.rings.used) { this.rings = null; this.R.setRings(null); } return; }
+    var t = this.target, rw = t.rw, end = t.end, key = rw.idx + '-' + end, s = end === 0 ? 1 : -1;
+    var aim = rw.surface === 'asphalt' ? 300 : Math.min(120, rw.len * 0.2), tan3 = Math.tan(3 * D);
+    var l = W.local(rw, P.pos[0], P.pos[2]), dA = -(s * l.along - (-rw.len / 2 + aim)), lat = s * l.across;
+    if (!this.rings || this.rings.key !== key) {
+      var list = [];
+      for (var d = 7500; d >= 200; d -= 300) {
+        var c = W.toWorld(rw, s * (-rw.len / 2 + aim - d), 0);
+        list.push({ d: d, c: [c[0], rw.elev + 1.35 + d * tan3, c[1]], r: 9 + d * 0.0025, state: d > dA ? -1 : 0 });
+      }
+      this.rings = { key: key, list: list, right: [rw.right[0] * s, 0, rw.right[1] * s], prev: dA, dirty: true, used: false };
+    }
+    var R = this.rings;
+    if (Math.abs(lat) < 2500 && R.prev > dA) {
+      for (var i = 0; i < R.list.length; i++) {
+        var g = R.list[i];
+        if (g.state === 0 && R.prev > g.d && dA <= g.d) {
+          var off = Math.sqrt(lat * lat + Math.pow(P.pos[1] - g.c[1], 2));
+          g.state = off <= g.r ? 1 : 2; R.dirty = true; R.used = true;
+          if (g.state === 1) this.A.tone(1250, 0.12, 0.05, 'sine');
+        }
+      }
+    }
+    R.prev = dA;
+    if (R.dirty) { this.R.setRings(R.list, R.right); R.dirty = false; }
+  };
+  Game.prototype.ringScore = function () {
+    if (!this.rings) return null;
+    var hit = 0, tot = 0;
+    this.rings.list.forEach(function (g) { if (g.state === 1) hit++; if (g.state >= 1) tot++; });
+    return tot ? { hit: hit, total: tot } : null;
   };
 
   Game.prototype.say = function (title, text, dur) { this.messages = [{ title: title, text: text, t: dur || 4 }]; };
@@ -193,8 +232,13 @@
     if (this.mode !== 'flight') return;
     if (!down) {
       if (name === 'SELECT' && this.selectDown !== null) {
-        var held = this.time - this.selectDown;
-        if (held < 0.35) { P.flaps = (P.flaps + 1) % 3; this.A.motor(); }
+        var held = this.time - this.selectDown, wheels = P.onGround && P.gearPos > 0.85;
+        if (wheels && held < 0.5) {
+          // on the ground: tap steps the brakes Light -> Medium -> Hard -> Off
+          P.brakeLevel = (P.brakeLevel + 1) % 4; this.A.click();
+        } else if (!wheels && held < 0.5 || wheels && held >= 0.5) {
+          P.flaps = (P.flaps + 1) % 3; this.A.motor();
+        }
         this.selectDown = null;
       }
       return;
@@ -205,7 +249,7 @@
         if (P.onGround) { this.say('Gear', 'The gear stays down on the ground.', 2); break; }
         P.gearDown = !P.gearDown; this.A.motor(); break;
       case 'MENU': this.camMode = (this.camMode + 1) % 3; this.camSmooth = null; this.towerPt = null; this.A.click(); break;
-      case 'FASTFWD': P.throttle = Math.min(1, P.throttle + 0.05); break;
+      case 'FASTFWD': P.throttle = Math.min(1, P.throttle + 0.05); if (P.brakeLevel) { P.brakeLevel = 0; this.say('Brakes released', 'Adding power releases the brakes.', 2); } break;
       case 'REWIND': P.throttle = Math.max(0, P.throttle - 0.05); break;
     }
   };
@@ -227,7 +271,7 @@
       this.ctl.assist = S.settings.assist;
       if (K.FASTFWD) P.throttle = Math.min(1, P.throttle + dt * 0.45);
       if (K.REWIND) P.throttle = Math.max(0, P.throttle - dt * 0.45);
-      P.brakes = this.selectDown !== null && (this.time - this.selectDown) >= 0.35;
+      if (!P.onGround) P.brakeLevel = 0;
 
       // wind + turbulence
       var w = this.wind, t = this.time;
@@ -247,6 +291,7 @@
         if (f.crashed) break;
       }
       this.track(dt);
+      this.updateRings();
     } else if (f.crashed) {
       f.crashT += dt;
       if (f.crashT > 2.2 && !f.reportShown) { f.reportShown = true; this.mode = 'crash'; if (this.onCrash) this.onCrash(f.crashInfo); }
@@ -359,7 +404,9 @@
       this.toast('Off-field landing', 'Not on a runway, so it does not count', 'land');
     }
     L.earned = f.earned;
+    L.rings = this.ringScore();
     f.landing = L;
+    if (L.onRunway) this.say('Brakes', 'Tap Select to brake: light, medium, hard.', 4);
     f.rollout = { t: 0 };
     f.stoppedT = 0;
   };
@@ -570,7 +617,7 @@
     var plane = { pos: P.pos, r: P.r, u: P.u, f: P.f, vel: P.vel, gearPos: P.gearPos, propAngle: P.propAngle, agl: P.agl,
       shadowY: W.groundAt(P.pos[0], P.pos[2]) };
     if (this.flight && this.flight.crashed) showPlane = this.flight.crashT < 0.15 && showPlane;
-    return { plane: plane, showPlane: showPlane, lights: lights, landLight: landLight, smoke: this.smoke };
+    return { plane: plane, showPlane: showPlane, lights: lights, landLight: landLight, smoke: this.smoke, rings: !!this.rings };
   };
 
   FA.Game = Game;
