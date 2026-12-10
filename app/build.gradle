@@ -1,0 +1,45 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Each GitHub Actions build gets a higher version number so it installs over the last one.
+def buildNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
+
+android {
+    namespace 'com.randaladams.finalapproach'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.randaladams.finalapproach"
+        minSdk 22          // Fire OS 6 is Android 7.1 (API 25)
+        targetSdk 30
+        versionCode buildNumber
+        versionName "1.0." + buildNumber
+    }
+
+    signingConfigs {
+        // A fixed key so every new build can be installed over the previous one.
+        // It only signs this hobby app; swap in your own key for a store release.
+        app {
+            storeFile file("finalapproach.keystore")
+            storePassword "finalapproach"
+            keyAlias "finalapproach"
+            keyPassword "finalapproach"
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.app
+        }
+        debug {
+            signingConfig signingConfigs.app
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}
