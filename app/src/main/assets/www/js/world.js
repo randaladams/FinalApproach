@@ -182,7 +182,8 @@ FA.World.prototype = {
     for (var k = 0; k < this.runways.length; k++) {
       var rw = this.runways[k], l = this.local(rw, x, z);
       var small = rw.surface !== 'asphalt';
-      var dOut = Math.max(Math.abs(l.along) - (rw.len / 2 + (small ? 120 : 260)), Math.abs(l.across) - (rw.wid / 2 + (small ? 60 : 130)));
+      // flat zone wider than one terrain cell (100 m) on every side, so no sloped triangle can cover the runway
+      var dOut = Math.max(Math.abs(l.along) - (rw.len / 2 + (small ? 220 : 260)), Math.abs(l.across) - (rw.wid / 2 + (small ? 160 : 160)));
       var t = dOut <= 0 ? 1 : 1 - FA.smooth(0, small ? 260 : 380, dOut);
       if (t > 0) h = h + (rw.elev - h) * t;
     }

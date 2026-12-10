@@ -205,9 +205,11 @@
       this.terrain = { buf: this.buffer(world.terrainData), ibuf: this.buffer(world.terrainIdx, gl.ELEMENT_ARRAY_BUFFER), count: world.terrainIdx.length };
       this.objects = this.mesh(world.objectData);
       // outer plane / ocean
-      var E = 60000, b = world.baseH - 0.5, ec = world.edgeColor, d = [];
+      // horizon ground: a ring OUTSIDE the terrain square only (it must never cover the map itself)
+      var E = 60000, Hh = world.HALF - 5, b = world.baseH - 0.5, ec = world.edgeColor, d = [];
       function pv(x, z, col) { d.push(x, b, z, 0, 1, 0, col[0], col[1], col[2]); }
-      [[-E, -E], [E, -E], [E, E], [-E, -E], [E, E], [-E, E]].forEach(function (p) { pv(p[0], p[1], ec); });
+      function rect(x0, z0, x1, z1) { [[x0, z0], [x1, z0], [x1, z1], [x0, z0], [x1, z1], [x0, z1]].forEach(function (p) { pv(p[0], p[1], ec); }); }
+      rect(-E, -E, E, -Hh); rect(-E, Hh, E, E); rect(-E, -Hh, -Hh, Hh); rect(Hh, -Hh, E, Hh);
       this.outer = this.mesh(new Float32Array(d));
       if (world.water !== null) {
         var wc = [0.10, 0.34, 0.50], wd = [];
