@@ -2,87 +2,117 @@
 // =====================================================================================
 // TOWER RADIO (one-way, friendly tower voice)
 // Self-contained feature. To remove it completely:
-//   1. delete this file and its <script> line in index.html
+//   1. delete radio.js, radio_phrases.js, radio_audio.js and their <script> lines in index.html
 //   2. remove the "FA.radio" lines in main.js and hud.js, and the TOWER RADIO rows in ui.js
-//   3. (optional) remove the speak/stopSpeaking/ttsAvailable bridge methods in MainActivity.java
 // Or turn it off in Settings > Tower radio. The code before this feature is on the
 // "pre-tower-voice" branch on GitHub (release build-7).
 // =====================================================================================
 //
-// Voice: Android text-to-speech through the app (AndroidBridge.speak), or the browser's
-// speechSynthesis when testing on a computer. Every call is also shown as a caption.
-// The radio "watches" the game each frame and decides what to say; the game itself
-// doesn't need to know the radio exists.
+// The voice is pre-recorded (tools/make_voice.py) and bundled in radio_audio.js, so it works on
+// every Fire TV without a speech engine. Each call is built from recorded pieces (phrases, digits,
+// numbers), played back to back through a radio filter, and shown as a caption.
+// The radio "watches" the game each frame and decides what to say.
 
 (function () {
   var D = FA.DEG;
-  var CALLSIGN = '24';            // "Skylark two four"
-  var DIG = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'niner'];
+  var PH = FA.RADIO_PHRASES;
+  var SHOW = { cs: 'Skylark 24,', cs_end: 'Skylark 24.', cs_q: 'Skylark 24!', welcome: 'Welcome!' };
+  var STRIP_KEY = { 'Miller Farm Strip': 's_miller', 'Cedar Creek Strip': 's_cedar', 'Pelican Cay Strip': 's_pelican', 'Coyote Wash Strip': 's_coyote', 'Ice Field Strip': 's_icefield' };
 
-  // Templates: numbers in {braces} are read digit by digit (runways, headings); the rest is read normally.
-  function say(t) { return t.replace(/\{([0-9]+)\}/g, function (m, g) { return g.split('').map(function (c) { return DIG[+c]; }).join(' '); }); }
-  function show(t) { return t.replace(/\{([0-9]+)\}/g, '$1'); }
-  function pick(a, r) { return a[Math.floor((r || Math.random)() * a.length)]; }
-  function cs() { return 'Skylark {' + CALLSIGN + '}'; }
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
   function hdg3(d) { d = Math.round(d / 10) * 10 % 360; if (d === 0) d = 360; return ('00' + d).slice(-3); }
-  function compass(deg) { return ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'][Math.round(((deg % 360) + 360) % 360 / 45) % 8]; }
-  function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
-  function rwy(id) { return '{' + id.replace(/^0/, '') + '}'; }
+  function num(n) { return { n: FA.clamp(Math.round(n), 0, FA.RADIO_MAXNUM) }; }
+  function digits(s) { return { d: String(s) }; }
 
   function Radio(audio) {
     this.A = audio;
-    this.queue = []; this.current = null; this.caption = null; this.gap = 0; this.seq = 0;
-    this.native = !!(window.AndroidBridge && AndroidBridge.speak);
-    this.web = !this.native && 'speechSynthesis' in window;
+    this.queue = []; this.current = null; this.caption = null; this.gap = 0;
+    this.buffer = null; this.decoding = false;
     this.f = null;
-    var self = this;
-    window.FA_radioDone = function (id) { if (self.current && self.current.id === id) self.finish(); };
   }
 
   Radio.prototype = {
     enabled: function () { return FA.Save.data.settings.radio !== false; },
     volume: function () { var v = FA.Save.data.settings.volRadio; return (v === undefined ? 8 : v) / 10; },
 
-    // ---------------------------------------------------------------- speaking
-    post: function (text, opts) {
+    // decode the bundled voice once the audio system is running
+    loadVoice: function () {
+      var c = this.A.ctx, self = this;
+      if (!c || this.buffer || this.decoding || !FA.RADIO_AUDIO) return;
+      this.decoding = true;
+      try {
+        var bin = atob(FA.RADIO_AUDIO.data), bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        var ok = function (buf) { self.buffer = buf; }, bad = function () { self.decoding = false; self.failed = true; };
+        var p = c.decodeAudioData(bytes.buffer, ok, bad);
+        if (p && p.catch) p.catch(bad);
+      } catch (e) { this.failed = true; }
+    },
+
+    // parts: phrase ids, {d:'270'} (read digit by digit) or {n: 14} (read as a number)
+    post: function (parts, opts) {
       opts = opts || {};
       if (!this.enabled()) return;
-      var msg = { show: show(text), say: say(text), id: 'r' + (++this.seq), urgent: !!opts.urgent };
+      var show = [], clips = [];
+      parts.forEach(function (p) {
+        if (typeof p === 'string') { if (!PH[p]) return; show.push(SHOW[p] || PH[p]); clips.push(p); }
+        else if (p.d !== undefined) { show.push(p.d); p.d.split('').forEach(function (ch) { clips.push('d' + ch); }); }
+        else if (p.n !== undefined) { show.push(String(p.n)); clips.push('n' + p.n); }
+        else if (p.p !== undefined && show.length) show[show.length - 1] += p.p; // caption punctuation only
+      });
+      var text = show.join(' ').replace(/ ([,.!?])/g, '$1');
+      text = text.charAt(0).toUpperCase() + text.slice(1);
+      var msg = { show: text, clips: clips, urgent: !!opts.urgent };
       if (msg.urgent) { this.queue = [msg]; this.stop(); }
       else if (this.queue.length < 3) this.queue.push(msg);
     },
+
     start: function (m) {
       this.current = m; this.caption = { text: m.show, t: 0 };
-      var words = m.say.split(/\s+/).length;
-      m.maxT = words / 2.4 + 2.5; m.t = 0;
+      m.t = 0; m.maxT = m.show.split(/\s+/).length / 2.4 + 2;
       this.A.radioClick();
-      var vol = this.volume();
-      try {
-        if (this.native && vol > 0) AndroidBridge.speak(m.say, vol, m.id);
-        else if (this.web && vol > 0) {
-          var u = new SpeechSynthesisUtterance(m.say), self = this;
-          u.rate = 1.05; u.volume = vol; u.lang = 'en-US';
-          u.onend = function () { if (self.current === m) self.finish(); };
-          speechSynthesis.speak(u);
-        }
-      } catch (e) { /* fall back to caption only */ }
+      var c = this.A.ctx, vol = this.volume(), info = FA.RADIO_AUDIO;
+      if (!c || !this.buffer || vol <= 0) return; // caption only
+      // radio sound: band-limited, slightly overdriven, with a little static underneath
+      var out = c.createGain(); out.gain.value = 1.5;
+      var hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 320;
+      var lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3300;
+      var sh = c.createWaveShaper(), curve = new Float32Array(256);
+      for (var i = 0; i < 256; i++) { var x = i / 128 - 1; curve[i] = Math.tanh(x * 2.2) / Math.tanh(2.2); }
+      sh.curve = curve;
+      hp.connect(lp); lp.connect(sh); sh.connect(out); out.connect(this.A.bus.radio);
+      var t = c.currentTime + 0.14, srcs = [];
+      for (var k = 0; k < m.clips.length; k++) {
+        var cl = info.clips[m.clips[k]]; if (!cl) continue;
+        var s = c.createBufferSource(); s.buffer = this.buffer; s.connect(hp);
+        s.start(t, cl[0], cl[1]); srcs.push(s);
+        var isNum = /^[dn]\d/.test(m.clips[k]), nextNum = k + 1 < m.clips.length && /^[dn]\d/.test(m.clips[k + 1]);
+        t += cl[1] + (isNum && nextNum ? 0.02 : 0.06);
+      }
+      var st = c.createBufferSource(); st.buffer = this.A.noiseBuf; st.loop = true;
+      var sf = c.createBiquadFilter(); sf.type = 'bandpass'; sf.frequency.value = 1700; sf.Q.value = 0.7;
+      var sg = c.createGain(); sg.gain.value = 0.035;
+      st.connect(sf); sf.connect(sg); sg.connect(this.A.bus.radio); st.start(c.currentTime + 0.1); st.stop(t + 0.05);
+      srcs.push(st);
+      m.srcs = srcs; m.maxT = t - c.currentTime + 0.1;
     },
     finish: function () {
       if (!this.current) return;
       this.A.radioClick();
-      this.current = null; this.gap = 0.8;
+      this.current = null; this.gap = 0.9;
       if (this.caption) this.caption.hold = 2.5;
     },
     stop: function () {
-      try { if (this.native) AndroidBridge.stopSpeaking(); else if (this.web) speechSynthesis.cancel(); } catch (e) { }
+      if (this.current && this.current.srcs) this.current.srcs.forEach(function (s) { try { s.stop(); } catch (e) { } });
       this.current = null;
     },
     silence: function () { this.queue = []; this.stop(); this.caption = null; },
 
     tick: function (dt) {
+      this.loadVoice();
       if (this.current) {
         this.current.t += dt;
-        if (this.current.t > this.current.maxT) this.finish(); // no "done" callback: move on anyway
+        if (this.current.t > this.current.maxT) this.finish();
       } else if (this.gap > 0) this.gap -= dt;
       else if (this.queue.length) this.start(this.queue.shift());
       if (this.caption) {
@@ -91,145 +121,155 @@
       }
     },
 
-    // ---------------------------------------------------------------- what the tower says
-    ctx: function (G) {
-      var t = G.updateTarget(), wx = G.wx, w = G.windNow || { kt: G.wind.kt, from: G.wind.from };
-      var kt = Math.round(w.kt), wind;
-      if (kt < 3) wind = 'winds are calm';
+    // ---------------------------------------------------------------- welcome on the main menu
+    // Plays once per launch, as soon as audio is allowed to start (on Fire TV usually right away,
+    // otherwise on the first button press). Clean voice, no radio filter. Off when Tower radio is off.
+    menuTick: function () {
+      this.loadVoice();
+      var c = this.A.ctx;
+      if (this.welcomed || !this.buffer || !c || c.state !== 'running') return;
+      this.welcomed = true;
+      if (!this.enabled() || this.volume() <= 0) return;
+      var S = FA.Save.data.settings, clips;
+      if (!S.heardWelcome) { clips = ['app_first']; S.heardWelcome = true; FA.Save.save(); }
       else {
-        wind = 'wind {' + hdg3(w.from) + '} at ' + kt;
-        if (wx.gust >= 5) wind += ', gusting ' + Math.round(kt + wx.gust);
+        var h = new Date().getHours();
+        clips = [h >= 5 && h < 12 ? 'app_morning' : h < 17 && h >= 12 ? 'app_afternoon' : h >= 17 && h < 23 ? 'app_evening' : 'app_late', pick(['app_tail_1', 'app_tail_2', 'app_tail_3'])];
       }
-      var landHdg = t ? t.landHdg : 0, xw = Math.sin((w.from - landHdg) * D) * w.kt;
-      return {
-        ap: G.world.ap.name, rw: t ? rwy(t.ident) : '', strip: t && t.rw.surface !== 'asphalt', stripName: t ? t.rw.name : '',
-        wind: wind, xw: Math.abs(xw), xwSide: xw > 0 ? 'right' : 'left', wx: wx.id, tm: G.tm.id, biome: G.world.biome,
-        miles: t ? Math.max(1, Math.round(t.dist / 1852)) : 0, dir: t ? compass(t.brg) : ''
-      };
+      var g = c.createGain(); g.gain.value = 0.9; g.connect(this.A.bus.radio);
+      var t = c.currentTime + 0.5, info = FA.RADIO_AUDIO, srcs = [];
+      clips.forEach(function (id) {
+        var cl = info.clips[id]; if (!cl) return;
+        var src = c.createBufferSource(); src.buffer = this.buffer; src.connect(g); src.start(t, cl[0], cl[1]); srcs.push(src);
+        t += cl[1] + 0.25;
+      }, this);
+      this.welcomeSrcs = srcs;
     },
+    stopWelcome: function () { (this.welcomeSrcs || []).forEach(function (s) { try { s.stop(); } catch (e) { } }); this.welcomeSrcs = null; },
+
+    // ---------------------------------------------------------------- building calls
+    ctx: function (G) {
+      var t = G.updateTarget(), w = G.windNow || { kt: G.wind.kt, from: G.wind.from };
+      var landHdg = t ? t.landHdg : 0, xw = Math.sin((w.from - landHdg) * D) * w.kt;
+      return { G: G, t: t, w: w, ap: G.world.ap.id, xw: Math.abs(xw), xwSide: xw > 0 ? 'right' : 'left',
+        wx: G.wx, tm: G.tm.id, biome: G.world.biome, miles: t ? FA.clamp(Math.round(t.dist / 1852), 1, 9) : 1,
+        dir: t ? Math.round(((t.brg % 360) + 360) % 360 / 45) % 8 : 0 };
+    },
+    wind: function (c) {
+      var kt = Math.round(c.w.kt);
+      if (kt < 3) return ['calm'];
+      var p = ['wind', digits(hdg3(c.w.from)), 'at', num(kt)];
+      if (c.wx.gust >= 5) p = p.concat([{ p: ',' }, 'gusting', num(kt + c.wx.gust)]);
+      return p.concat([{ p: '.' }]);
+    },
+    rwy: function (c) { return ['runway', digits(c.t.ident.replace(/^0/, ''))]; },
+    dest: function (c) { return c.t.rw.surface !== 'asphalt' && STRIP_KEY[c.t.rw.name] ? [STRIP_KEY[c.t.rw.name]] : this.rwy(c); },
     greeting: function (c) {
-      return c.tm === 'night' ? pick(['good evening', 'good evening, night owl', 'evening, late one tonight']) :
-        c.tm === 'sunset' ? pick(['good evening', 'evening', 'hey there, nice evening for it']) : pick(['good afternoon', 'hey there', 'good day']);
+      return c.tm === 'night' ? pick(['g_night1', 'g_night2', 'g_eve1']) : c.tm === 'sunset' ? pick(['g_eve1', 'g_eve2']) : pick(['g_day1', 'g_day2', 'g_day3']);
     },
     weatherNote: function (c) {
-      var n = {
-        clear: ['Beautiful day for flying.', 'Clear skies all the way out.', 'Smooth air today, enjoy it.'],
-        cloudy: ['Some clouds around, nothing to worry about.', 'Few clouds out there, ceilings are high.'],
-        windy: ['It is gusty today, so stay on your toes.', 'Breezy one today, expect some bumps.'],
-        rain: ['Bit wet out there. The runway is damp, so give yourself extra room to stop.', 'Light rain on the field, runway is wet.'],
-        fog: ['Visibility is poor in the fog. Trust your instruments and the glide path lights.', 'Pretty foggy out there. The approach lights are on for you.'],
-        snow: ['Snow is coming down. The runway was plowed, but braking will be slippery.', 'Snowing on the field, take it easy on the brakes.'],
-        storm: ['Heads up, thunderstorms in the area. Expect turbulence.', 'We have storms around the field, so it will be bumpy. Hang in there.']
-      }[c.wx] || [''];
-      var s = pick(n);
-      if (c.tm === 'night' && c.wx !== 'fog') s += ' Runway lights are up for you.';
-      return s;
+      var n = { clear: ['wx_clear_1', 'wx_clear_2', 'wx_clear_3'], cloudy: ['wx_cloudy_1', 'wx_cloudy_2'], windy: ['wx_windy_1', 'wx_windy_2'],
+        rain: ['wx_rain_1', 'wx_rain_2'], fog: ['wx_fog_1', 'wx_fog_2'], snow: ['wx_snow_1', 'wx_snow_2'], storm: ['wx_storm_1', 'wx_storm_2'] }[c.wx.id];
+      var p = n ? [pick(n)] : [];
+      if (c.tm === 'night' && c.wx.id !== 'fog') p.push('night_lights');
+      return p;
     },
-    crosswindNote: function (c) {
-      return c.xw >= 9 ? ' Heads up, about ' + Math.round(c.xw) + ' knots of crosswind from the ' + c.xwSide + '.' : '';
-    },
-    chatter: function (c) {
-      var A = {
-        plains: ['Crop duster working the fields to the north. He will stay low.', 'Fair warning, geese reported near the river this morning.', 'The diner on the field says the pie is fresh today.'],
-        mountains: ['Expect downdrafts near the ridges. Keep your speed up.', 'Pretty view of the peaks today, huh?', 'Ranger station reports elk on the meadow. Stay above them.'],
-        island: ['Seaplane traffic in the lagoon, no factor for you.', 'Fishing boats heading out past the reef. Wave if you like.', 'Sea breeze is picking up. Classic island afternoon.'],
-        desert: ['High density altitude today, so expect a lazy climb.', 'Hot air balloons were up this morning, all landed now.', 'Watch for thermals over the mesas, they can toss you around.'],
-        arctic: ['Ice Field strip was groomed this morning.', 'Cold air means great performance. Enjoy it.', 'Ski plane traffic on the glacier, no factor.']
-      }[c.biome] || [];
-      var gen = ['Traffic, a Cherokee doing pattern work. He has you in sight.', 'Radio check, loud and clear. Just making sure you are still with me.', 'Still with you. Shout if you need anything.'];
-      if (c.wx === 'storm') gen = gen.concat(['Another cell building to the ' + pick(['west', 'south', 'north']) + '. Keep clear of it.']);
-      return cs() + ', ' + pick(A.concat(gen));
-    },
+    crosswind: function (c) { return c.xw >= 9 ? ['xw_1', num(c.xw), 'xw_2', c.xwSide] : []; },
+    // (phrases carry their own punctuation; {p:','} adds a comma or period to the caption only)
+    clearance: function (c, what) { return this.rwy(c).concat([{ p: ',' }, what]); },
 
-    // Called every frame while flying. Watches the game and posts calls.
+    // ---------------------------------------------------------------- watching the flight
     update: function (G, dt) {
       this.tick(dt);
       if (!this.enabled() || !G.active) return;
       var f = G.flight, P = G.plane, S = this.s;
       if (this.f !== f) { // new flight
+        this.stopWelcome(); this.welcomed = true;
         this.f = f; this.queue = []; this.stop(); this.caption = null;
         this.s = S = { t: 0, intro: false, cleared: G.opts.start === 'final', tookOff: false, gearNag: false, high: 0, low: 0, saidHigh: false, saidLow: false,
-          lastLanding: null, crash: false, chatT: 70 + Math.random() * 50, chats: 0, stallT: -99, lowPass: null, far: false, bolt: false, gearShort: false, ringsSaid: false };
+          lastLanding: null, crash: false, chatT: 75 + Math.random() * 50, chats: 0, stallT: -99, lowPass: null, far: false, bolt: false, gearShort: false, sinceTO: 0 };
       }
       if (G.mode !== 'flight' && !f.crashed) return;
       S.t += dt;
-      var c = this.ctx(G), t = G.target;
-      if (S.t > 60 && !S.highAlt0) S.highAlt0 = true;
+      var c = this.ctx(G), t = c.t, tower = 't_' + c.ap;
 
-      // crash
-      if (f.crashed) {
-        if (!S.crash) { S.crash = true; this.post(cs() + '! Are you okay? Emergency crews are on their way.', { urgent: true }); }
-        return;
-      }
-      // intro
+      if (f.crashed) { if (!S.crash) { S.crash = true; this.post(['cs_q', 'crash'], { urgent: true }); } return; }
+
+      // first call
       if (!S.intro && S.t > 1.5) {
         S.intro = true;
-        var g = this.greeting(c), st = G.opts.start;
-        if (st === 'runway') this.post(cs() + ', ' + c.ap + ' Tower, ' + g + '. ' + cap(c.wind) + '. Runway ' + c.rw + ', cleared for takeoff. ' + this.weatherNote(c));
-        else if (st === 'final') this.post(cs() + ', ' + c.ap + ' Tower, ' + g + '. I have you on a ' + c.miles + ' mile final. Runway ' + c.rw + ', cleared to land, ' + c.wind + '.' + this.crosswindNote(c));
-        else this.post(cs() + ', ' + c.ap + ' Tower, ' + g + ', welcome! ' + (c.strip ? c.stripName : 'Runway ' + c.rw) + ' is about ' + c.miles + ' miles to the ' + c.dir + '. Give us a shout on final. ' + this.weatherNote(c));
-        if (st === 'final' && c.wx !== 'clear') this.post(this.weatherNote(c));
+        var st = G.opts.start, g = this.greeting(c);
+        if (st === 'runway') this.post(['cs', tower, g].concat(this.wind(c), this.clearance(c, 'cl_takeoff'), this.weatherNote(c)));
+        else if (st === 'final') {
+          this.post(['cs', tower, g, 'onfinal', num(c.miles), 'mile_final'].concat(this.clearance(c, 'cl_land'), this.wind(c), this.crosswind(c)));
+          if (c.wx.id !== 'clear') this.post(this.weatherNote(c));
+        } else this.post(['cs', tower, g, 'welcome'].concat(this.dest(c), ['is_about', num(c.miles), 'miles_to_the', 'dir_' + c.dir, 'shout'], this.weatherNote(c)));
       }
       // after takeoff
       if (!S.tookOff && !P.onGround && f.liftoffRunway && P.agl > 100) {
-        S.tookOff = true; S.cleared = false;
-        this.post(pick(['Nice takeoff, ' + cs() + '. The sky is all yours.', cs() + ', looking good. Enjoy the flight, and come back and see us.', 'Smooth departure, ' + cs() + '. Have fun up there.']));
+        S.tookOff = true; S.cleared = false; S.sinceTO = 0;
+        this.post(pick([['to_1', 'cs_end', 'to_1b'], ['cs', 'to_2'], ['to_3', 'cs_end', 'to_3b']]));
       }
-      if (S.tookOff && !S.gearNag && P.gearPos > 0.9 && P.agl > 300 && !S.clearedRecently) {
-        S.gearNag = true; this.post(cs() + ', friendly reminder, your wheels are still hanging out. Play/Pause tucks them away.');
-      }
-      if (S.highAlt0 && P.agl > 3000 * 0.3048 && !S.highAlt) { S.highAlt = true; this.post(cs() + ', you are getting up there. Nice view?'); }
+      if (S.tookOff) S.sinceTO += dt;
+      if (S.tookOff && !S.gearNag && P.gearPos > 0.9 && P.agl > 300 && S.sinceTO > 20) { S.gearNag = true; this.post(['cs', 'gear_nag']); }
+      if (S.t > 60 && P.agl > 914 && !S.highAlt) { S.highAlt = true; this.post(['cs', 'high_alt']); }
 
-      // approach clearance (inbound from the air, or after a touch and go)
-      S.sinceTO = S.tookOff ? (S.sinceTO || 0) + dt : 999;
-      if (t && !S.cleared && !P.onGround && S.sinceTO > 40 && t.gs !== undefined && P.vel[1] < 2 && t.dist < 6000 && t.dist > 1300 && Math.abs(FA.wrapAngle((P.euler().hdg - t.landHdg) * D)) < 45 * D) {
+      // landing clearance when inbound
+      if (t && !S.cleared && !P.onGround && (!S.tookOff || S.sinceTO > 40) && t.gs !== undefined && P.vel[1] < 2 &&
+          t.dist < 6000 && t.dist > 1300 && Math.abs(FA.wrapAngle((P.euler().hdg - t.landHdg) * D)) < 45 * D) {
         S.cleared = true; S.saidHigh = S.saidLow = false;
-        this.post(cs() + ', I see you on about a ' + c.miles + ' mile final. Runway ' + c.rw + ', cleared to land, ' + c.wind + '.' + this.crosswindNote(c));
+        this.post(['cs', 'seeyou', num(c.miles), 'mile_final'].concat(this.clearance(c, 'cl_land'), this.wind(c), this.crosswind(c)));
       }
       // approach coaching
       if (t && t.gs !== undefined && t.dist < 3500 && t.dist > 500 && !P.onGround) {
         S.high = t.gs > 1.8 ? S.high + dt : 0; S.low = t.gs < -1.8 ? S.low + dt : 0;
-        if (S.high > 3 && !S.saidHigh) { S.saidHigh = true; this.post(pick(['You are looking a little high, ' + cs() + '. Ease off the power.', 'Bit high on the glide path there. Lower the nose a touch.'])); }
-        if (S.low > 3 && !S.saidLow) { S.saidLow = true; this.post(pick([cs() + ', you are getting low. Add some power.', 'Looking low, ' + cs() + '. Bring it up a bit.'])); }
-        if (P.gearPos < 0.5 && P.agl < 250 && !S.gearShort) { S.gearShort = true; this.post(cs() + ', check your wheels! Gear looks up from here.', { urgent: true }); }
+        if (S.high > 3 && !S.saidHigh) { S.saidHigh = true; this.post(pick([['high_1', 'cs_end', 'high_1b'], ['high_2']])); }
+        if (S.low > 3 && !S.saidLow) { S.saidLow = true; this.post(pick([['cs', 'low_1'], ['low_2', 'cs_end', 'low_2b']])); }
+        if (P.gearPos < 0.5 && P.agl < 250 && !S.gearShort) { S.gearShort = true; this.post(['cs', 'gear_short'], { urgent: true }); }
       }
-      // stall
-      if (P.stalled && !P.onGround && S.t - S.stallT > 25) { S.stallT = S.t; this.post('Watch your airspeed, ' + cs() + '!', { urgent: true }); }
-      // landing
+      if (P.stalled && !P.onGround && S.t - S.stallT > 25) { S.stallT = S.t; this.post(['stall', 'cs_end'], { urgent: true }); }
+
+      // landing reactions
       if (f.landing && f.landing !== S.lastLanding) {
-        S.lastLanding = f.landing; var L = f.landing;
-        if (!L.onRunway) this.post('Uh, ' + cs() + ', that is not exactly a runway. But we will take it.');
+        S.lastLanding = f.landing; var L = f.landing, welcome = 'w_' + c.ap;
+        if (!L.onRunway) this.post(['cs', 'offfield']);
         else {
           var lines = {
-            A: ['Ooh, smooth! Nice landing, ' + cs() + '.', 'Wow, we barely saw you touch down. Beautiful.', 'Textbook! Nice one, ' + cs() + '.'],
-            B: ['Nice job, ' + cs() + '. Welcome to ' + c.ap + '.', 'Good landing, ' + cs() + '.'],
-            C: ['Down and safe. Welcome to ' + c.ap + '.', 'Solid arrival, ' + cs() + '.'],
-            D: ['Well, you are down. Welcome to ' + c.ap + '.', 'Firm one there. Everybody still has their teeth?'],
-            F: ['That one rattled the windows up here. Welcome to ' + c.ap + '.']
-          }[L.grade] || ['Welcome to ' + c.ap + '.'];
-          var msg = pick(lines);
-          if (L.rings && L.rings.total >= 5 && L.rings.hit === L.rings.total) msg += ' And right through every ring!';
-          this.post(msg + ' ' + pick(['Tap Select to brake when ready.', 'Brake when you are ready.', 'Turn off when able.']));
+            A: [['land_A1', 'cs_end'], ['land_A2'], ['land_A3', 'cs_end']],
+            B: [['land_B1', 'cs_end', welcome], ['land_B2', 'cs_end']],
+            C: [['land_C1', welcome], ['land_C2', 'cs_end']],
+            D: [['land_D1', welcome], ['land_D2']],
+            F: [['land_F1', welcome]]
+          }[L.grade] || [[welcome]];
+          var msg = pick(lines).slice();
+          if (L.rings && L.rings.total >= 5 && L.rings.hit === L.rings.total) msg.push('rings_all');
+          msg.push(pick(['brake_1', 'brake_2', 'brake_3']));
+          this.post(msg);
         }
       }
-      if (S.lastLanding && !f.landing && !P.onGround) { // touch and go
-        S.lastLanding = null; S.cleared = false;
-        this.post(pick(['Nice touch and go! Go around and try another.', 'Touch and go, nice. Come on around for another one.']));
-      }
+      if (S.lastLanding && !f.landing && !P.onGround) { S.lastLanding = null; S.cleared = false; S.tookOff = true; S.sinceTO = 0; this.post([pick(['tng_1', 'tng_2'])]); }
       // low pass
       var rh = !P.onGround && G.world.runwayAt(P.pos[0], P.pos[2]);
       if (rh && P.agl < 15 && P.ias * FA.KT > 80) S.lowPass = S.t;
-      if (S.lowPass !== null && S.t - S.lowPass > 3 && !P.onGround) { S.lowPass = null; this.post(pick(['Ha! Nice fly-by, ' + cs() + '. The tower crew enjoyed that one.', 'Whoa, low pass! You rattled the coffee cups up here.'])); }
+      if (S.lowPass !== null && S.t - S.lowPass > 3 && !P.onGround) { S.lowPass = null; this.post([pick(['lowpass_1', 'lowpass_2'])]); }
       // leaving the area
       var far = Math.abs(P.pos[0]) > 9000 || Math.abs(P.pos[2]) > 9000;
-      if (far && !S.far) { S.far = true; this.post(cs() + ', you are getting pretty far out. Turn back toward the field.'); }
-      if (!far && Math.max(Math.abs(P.pos[0]), Math.abs(P.pos[2])) < 8000) S.far = false;
+      if (far && !S.far) { S.far = true; this.post(['cs', 'far']); }
+      if (Math.max(Math.abs(P.pos[0]), Math.abs(P.pos[2])) < 8000) S.far = false;
       // lightning
-      if (G.bolt && !S.bolt && G.bolt.age < 0.2) { S.bolt = true; var mi = Math.max(1, Math.round(G.bolt.dist / 1609)); this.post('Lightning strike, about ' + mi + ' mile' + (mi > 1 ? 's' : '') + ' out. Stay clear of that cell, ' + cs() + '.'); }
-      // background chatter while cruising
+      if (G.bolt && !S.bolt && G.bolt.age < 0.2) {
+        S.bolt = true; var mi = Math.max(1, Math.round(G.bolt.dist / 1609));
+        this.post(['bolt_1', num(mi), mi > 1 ? 'bolt_2' : 'bolt_2s', 'cs_end']);
+      }
+      // small talk while cruising
       if (!P.onGround && P.agl > 150 && (!t || t.dist > 6500) && !this.current && !this.queue.length) {
         S.chatT -= dt;
-        if (S.chatT <= 0 && S.chats < 4) { S.chats++; S.chatT = 80 + Math.random() * 70; this.post(this.chatter(c)); }
+        if (S.chatT <= 0 && S.chats < 4) {
+          S.chats++; S.chatT = 80 + Math.random() * 70;
+          var opts = ['ch_' + c.biome + '_1', 'ch_' + c.biome + '_2', 'ch_' + c.biome + '_3', 'ch_gen_1', 'ch_gen_2', 'ch_gen_3'];
+          if (c.wx.id === 'storm') opts.push('ch_storm');
+          this.post(['cs', pick(opts)]);
+        }
       }
     }
   };

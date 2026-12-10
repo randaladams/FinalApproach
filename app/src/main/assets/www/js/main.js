@@ -81,7 +81,7 @@
     FA.stats.frames++; FA.stats.t += dt;
     if (FA.stats.t > 1) { FA.stats.fps = FA.stats.frames / FA.stats.t; FA.stats.frames = 0; FA.stats.t = 0; }
     try {
-      if (!G.active) { if (hudWasOn) { H.clear(); hudWasOn = false; } if (FA.radio && FA.radio.f) { FA.radio.silence(); FA.radio.f = null; } return; }
+      if (!G.active) { if (hudWasOn) { H.clear(); hudWasOn = false; } if (FA.radio) { if (FA.radio.f) { FA.radio.silence(); FA.radio.f = null; } FA.radio.menuTick(); } return; }
       var running = G.mode !== 'paused';
       if (running) G.update(dt);
       if (FA.radio && running) FA.radio.update(G, dt);
@@ -95,6 +95,7 @@
     } catch (e) { FA.fatal(e); G.active = false; }
   }
   U.show('main');
+  A.init(); // start audio right away where allowed (Fire TV), so the welcome can play
   requestAnimationFrame(frame);
   FA.debug = { G: G, R: R, U: U, H: H, A: A };
 })();
