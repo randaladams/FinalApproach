@@ -112,7 +112,7 @@
     };
     if (!P.onGround) this.flight.liftoffRunway = null;
     this.toasts = []; this.messages = []; this.smoke = [];
-    this.lightningT = 8 + rnd() * 10; this.R.flash = 0; this.flashAge = undefined;
+    this.lightningT = 8 + rnd() * 10; this.R.flash = 0; this.bolt = null;
     S.stats.flights++; FA.Save.save();
     this.active = true; this.mode = 'flight';
     var lbl = rw.ident[end];
@@ -121,6 +121,33 @@
     else this.say('Fly to ' + rw.name + ' · Runway ' + lbl, 'Follow the arrow at the top left. Lower the gear (' + FA.keyLabel('PLAYPAUSE') + ') before landing.', 7);
     this.target = { rw: rw, end: end };
     this.preferRw = rw;
+  };
+
+  Game.prototype.makeBolt = function () {
+    var r = this.rnd, P = this.plane, W = this.world;
+    var fh = V.norm([P.f[0], 0, P.f[2]]), ang = Math.atan2(fh[0], -fh[2]) + (r() - 0.5) * 2.2; // mostly in front
+    var dist = 2500 + r() * 4500, x = P.pos[0] + Math.sin(ang) * dist, z = P.pos[2] - Math.cos(ang) * dist;
+    var bottom = W.groundAt(x, z), top = this.R.layerAlt !== null && this.R.layerAlt !== undefined ? this.R.layerAlt : this.env.cloudBase;
+    if (top - bottom < 300) top = bottom + 700;
+    function strand(x0, y0, z0, y1, n, wob) {
+      var pts = [[x0, y0, z0]];
+      for (var i = 1; i <= n; i++) { x0 += (r() - 0.5) * wob; z0 += (r() - 0.5) * wob; pts.push([x0, y0 + (y1 - y0) * i / n, z0]); }
+      return pts;
+    }
+    var main = strand(x, top, z, bottom, 18, 110), strands = [main];
+    for (var b = 0; b < 3; b++) {
+      var k = 2 + Math.floor(r() * 9), p0 = main[k];
+      strands.push(strand(p0[0], p0[1], p0[2], p0[1] - (top - bottom) * (0.15 + r() * 0.2), 5, 150));
+    }
+    // sprites along each strand
+    var pts = [];
+    strands.forEach(function (s, si) {
+      for (var i = 0; i < s.length - 1; i++) {
+        var a = s[i], c = s[i + 1], n = Math.max(1, Math.round(V.len(V.sub(c, a)) / 9));
+        for (var j = 0; j < n; j++) pts.push({ p: V.lerp(a, c, j / n), w: si === 0 ? 1 : 0.6 });
+      }
+    });
+    return { pts: pts, top: [x, top, z], dist: dist, age: 0 };
   };
 
   Game.prototype.say = function (title, text, dur) { this.messages = [{ title: title, text: text, t: dur || 4 }]; };
@@ -214,16 +241,14 @@
     if (this.wx.lightning) {
       this.lightningT -= dt;
       if (this.lightningT < 0) {
-        // one soft glow per strike (no strobing); can be turned off in Settings
-        this.lightningT = 14 + this.rnd() * 20; this.flashAge = 0;
-        this.A.thunder(0.6 + this.rnd() * 2.5, 0.6 + this.rnd() * 0.4);
+        // a lightning bolt out in the sky (the screen itself never flashes); can be turned off in Settings
+        this.lightningT = 10 + this.rnd() * 18;
+        if (FA.Save.data.settings.lightning !== 'off') this.bolt = this.makeBolt();
+        this.A.thunder(this.bolt ? this.bolt.dist / 340 * 0.6 + 0.3 : 1.5, 0.6 + this.rnd() * 0.4);
       }
-      if (this.flashAge !== undefined && this.flashAge < 1.5 && FA.Save.data.settings.lightning !== 'off') {
-        this.flashAge += dt;
-        var fa = this.flashAge;
-        this.R.flash = 0.28 * Math.min(1, fa / 0.08) * Math.exp(-Math.max(0, fa - 0.08) * 3.5);
-      } else this.R.flash = Math.max(0, this.R.flash - dt * 2);
+      if (this.bolt) { this.bolt.age += dt; if (this.bolt.age > 0.7) this.bolt = null; }
     }
+    this.R.flash = 0;
     // toasts/messages timers
     this.toasts.forEach(function (q, k) { if (k === 0) q.t -= dt; });
     if (this.toasts.length && this.toasts[0].t <= 0) this.toasts.shift();
@@ -328,7 +353,7 @@
     f.crashed = true; f.crashT = 0; f.crashInfo = { reason: why };
     P.vel = [0, 0, 0]; P.engine = 0; P.throttle = 0;
     FA.Save.data.stats.crashes++; FA.Save.data.stats.aStreak = 0; FA.Save.save();
-    this.A.crash(); this.R.flash = 0.35;
+    this.A.crash();
     this.shake = 1.2;
   };
 
@@ -473,8 +498,8 @@
       var bb = FA.basisLookAt(pt, P.pos, [0, 1, 0]);
       cam = { pos: pt, r: bb.r, u: bb.u, f: bb.f, fov: FA.clamp(2 * Math.atan(22 / Math.max(dist, 1)), 4 * D, 55 * D), near: 2 };
     }
-    if (shake > 0 || (this.wx && this.wx.turb > 0.5 && !P.onGround && this.camMode === 1)) {
-      var amp = shake * 0.6 + (this.camMode === 1 ? this.wx.turb * 0.03 : 0), t = this.time;
+    if (shake > 0) { // crash only; no camera vibration in turbulence
+      var amp = shake * 0.6, t = this.time;
       cam.pos = V.add(cam.pos, [Math.sin(t * 37) * amp, Math.sin(t * 43 + 1) * amp, Math.sin(t * 31 + 2) * amp]);
     }
     return cam;
@@ -512,6 +537,11 @@
     if (this.flight && this.flight.crashed && this.flight.crashT < 5) {
       var fk = 1 - this.flight.crashT / 5;
       lights.push({ p: V.add(P.pos, [0, 2, 0]), s: 9 * fk + 2, c: [2.0 * fk, 0.8 * fk, 0.2 * fk, 1] });
+    }
+    if (this.bolt) {
+      var ba = this.bolt.age, bk = ba < 0.07 ? 1 : ba < 0.13 ? 0.35 : ba < 0.22 ? 0.9 : Math.max(0, 0.9 * (1 - (ba - 0.22) / 0.45));
+      for (i = 0; i < this.bolt.pts.length; i++) { var bp = this.bolt.pts[i]; lights.push({ p: bp.p, s: 5 * bp.w, c: [1.3 * bk, 1.35 * bk, 1.6 * bk, 1] }); }
+      lights.push({ p: this.bolt.top, s: 420, c: [0.22 * bk, 0.24 * bk, 0.32 * bk, 1] });
     }
     var landLight = null;
     if (env.night || this.wx.vis < 5000) landLight = { pos: V.add(P.pos, V.scale(P.f, 2)), dir: V.norm(V.sub(P.f, V.scale(P.u, 0.12))), k: env.night ? 1.6 : 0.5 };

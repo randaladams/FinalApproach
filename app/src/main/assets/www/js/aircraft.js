@@ -28,7 +28,7 @@
     this.brakes = false;
     this.p = 0; this.q = 0; this.yr = 0;
     this.alpha = 0; this.beta = 0; this.ias = o.speed || 0; this.stalled = false; this.wingDrop = 0;
-    this.vhatPrev = null; this.propAngle = 0; this.time = 0; this.vtrim = undefined;
+    this.vhatPrev = null; this.propAngle = 0; this.time = 0; this.vtrim = undefined; this.hdgHold = null;
     this.agl = 0; this.surface = 'terrain';
     this.crashed = false;
   };
@@ -100,10 +100,16 @@
       else qT = e.pitch > 0 ? -(e.pitch * 1.6 + 0.03) : 0;
       if (e.pitch < 0) qT = -e.pitch * 10;
       if (e.pitch > 13 * D && qT > 0) qT = 0;
-      yT = ctl.roll * 0.55 * FA.clamp(gs / 4, 0.25, 1) * (gs > 30 ? 0.5 : 1) + beta * 0.6 * cc;
+      // nose wheel keeps the plane straight unless you steer (only a slight weathervane with assist off)
+      if (Math.abs(ctl.roll) > 0.05 || !this.wasOnGround) this.hdgHold = null;
+      if (this.hdgHold === null && Math.abs(ctl.roll) <= 0.05) this.hdgHold = e.hdg;
+      this.wasOnGround = true;
+      var hErrG = this.hdgHold === null ? 0 : FA.wrapAngle((this.hdgHold - e.hdg) * D);
+      yT = ctl.roll * 0.55 * FA.clamp(gs / 4, 0.25, 1) * (gs > 30 ? 0.5 : 1) + FA.clamp(hErrG * 3, -0.4, 0.4) + (ctl.assist ? 0 : beta * 0.15 * cc);
       this.stalled = false;
       this.vtrim = this.stallSpeed() * 1.35;
     } else {
+      if (this.wasOnGround) { this.wasOnGround = false; this.hdgHold = null; }
       var gamma = Math.asin(FA.clamp(vhat[1], -1, 1)), cphi = Math.cos(e.bank);
       var pathRate = 0;
       if (this.vhatPrev) pathRate = V.dot(V.cross(this.vhatPrev, vhat), r) / dt;
@@ -132,7 +138,15 @@
       pT = ctl.roll * 1.7 * cc;
       // assist: bank protection at 67 degrees
       if (ctl.assist && Math.abs(e.bank) > 67 * D && Math.abs(e.bank) < 120 * D && ctl.roll * e.bank > 0) pT = -(e.bank - Math.sign(e.bank) * 67 * D) * 2;
-      if (ctl.assist && Math.abs(ctl.roll) < 0.05 && Math.abs(e.bank) < 1.3 && !this.stalled) pT = -e.bank * 1.0;
+      // assist: level the wings when you let go, then hold that heading with small bank corrections
+      if (Math.abs(ctl.roll) > 0.05 || Math.abs(e.pitch) > 45 * D || !ctl.assist) this.hdgHold = null;
+      // hold the ground track (direction of travel), so a crosswind can't push you off your line
+      var track = FA.vecHdg(this.vel[0], this.vel[2]);
+      if (this.hdgHold === null && Math.abs(e.bank) < 3 * D) this.hdgHold = track;
+      if (ctl.assist && Math.abs(ctl.roll) < 0.05 && Math.abs(e.bank) < 1.3 && !this.stalled) {
+        var bankT = this.hdgHold === null ? 0 : FA.clamp(FA.wrapAngle((this.hdgHold - track) * D) * 2.0, -10 * D, 10 * D);
+        pT = -(e.bank - bankT) * 1.0;
+      }
       if (this.stalled) pT += this.wingDrop;
       yT = beta * 2.6 * cc;
       // turbulence
