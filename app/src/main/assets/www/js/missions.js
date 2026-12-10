@@ -13,7 +13,7 @@ FA.MISSIONS = [
   {
     id: 'kidney', title: 'Organ Express', type: 'Medical', icon: 'target', difficulty: 3, timeLimit: 70 * 60,
     brief: 'A donor kidney is waiting at Coral Key. A patient at Glacier Point hospital needs it within 70 minutes. Pick it up, refuel at Coral Key, and race north. Every minute counts.',
-    start: { ap: 0, runway: 0 }, wx: 1, tm: 0, fuel: 0.75,
+    start: { ap: 0, runway: 0 }, wx: 1, tm: 0, fuel: 1,
     legs: [
       { ap: 2, task: 'Pick up the donor kidney at Coral Key', done: 'The cooler is loaded and strapped in. Refuel and go!' },
       { ap: 4, task: 'Deliver the kidney to Glacier Point', done: 'The surgical team takes the cooler at a run. You just saved a life.' }
@@ -22,7 +22,7 @@ FA.MISSIONS = [
   {
     id: 'mailrun', title: 'Island Mail Run', type: 'Cargo', icon: 'land', difficulty: 2,
     brief: 'The weekly mail for Pelican Cay is late, and the islanders are waiting. Hop over to the grass strip, drop the sacks, and come back to Coral Key. Breezy today.',
-    start: { ap: 2, runway: 0 }, wx: 2, tm: 0, fuel: 0.6,
+    start: { ap: 2, runway: 0 }, wx: 2, tm: 0, fuel: 0.85,
     legs: [
       { ap: 2, runway: 1, task: 'Deliver the mail to Pelican Cay Strip', done: 'Mail sacks unloaded. A kid waves at you from the beach.' },
       { ap: 2, runway: 0, task: 'Return to Coral Key', done: 'Back home. Nice island hopping.' }
@@ -31,7 +31,7 @@ FA.MISSIONS = [
   {
     id: 'supplies', title: 'Desert Supply Drop', type: 'Cargo', icon: 'drop', difficulty: 2,
     brief: 'The survey team camped at Coyote Wash is running low on water. Fly out with supplies at sunset and get back to Red Mesa before dark.',
-    start: { ap: 3, runway: 0 }, wx: 0, tm: 1, fuel: 0.5,
+    start: { ap: 3, runway: 0 }, wx: 0, tm: 1, fuel: 0.8,
     legs: [
       { ap: 3, runway: 1, task: 'Deliver water to Coyote Wash Strip', done: 'The survey team cheers. Fresh water at last.' },
       { ap: 3, runway: 0, task: 'Return to Red Mesa', done: 'Home before dark. Well done.' }
@@ -45,8 +45,8 @@ FA.MISSIONS = [
   },
   {
     id: 'nightfreight', title: 'Night Freight', type: 'Cargo', icon: 'moon', difficulty: 3,
-    brief: 'Overnight parcels from Red Mesa need to reach Coral Key by morning. The tanks are low, so you will have to stop for fuel at Greenfield on the way.',
-    start: { ap: 3, runway: 0 }, wx: 0, tm: 2, fuel: 0.45,
+    brief: 'Overnight parcels from Red Mesa need to reach Coral Key by morning. It is too far on one tank, so stop for fuel at Greenfield on the way.',
+    start: { ap: 3, runway: 0 }, wx: 0, tm: 2, fuel: 0.75,
     legs: [
       { ap: 0, task: 'Refuel at Greenfield', done: 'Fuel truck on the way. Grab a coffee.' },
       { ap: 2, task: 'Deliver the freight to Coral Key', done: 'Parcels delivered before sunrise.' }
@@ -55,7 +55,7 @@ FA.MISSIONS = [
   {
     id: 'rescue', title: 'Glacier Rescue', type: 'Medical', icon: 'snow', difficulty: 4, timeLimit: 18 * 60,
     brief: 'A skier is hurt near the Ice Field. Fly the medic out to the snow strip, pick up the patient and get back to Glacier Point within 18 minutes. It is snowing.',
-    start: { ap: 4, runway: 0 }, wx: 5, tm: 0, fuel: 0.6,
+    start: { ap: 4, runway: 0 }, wx: 5, tm: 0, fuel: 0.85,
     legs: [
       { ap: 4, runway: 1, task: 'Pick up the injured skier at Ice Field Strip', done: 'Patient loaded and wrapped in blankets.' },
       { ap: 4, runway: 0, task: 'Bring the patient back to Glacier Point', done: 'The ambulance is waiting. The skier will be fine.' }

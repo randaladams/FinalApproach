@@ -248,10 +248,31 @@
     if (this.refuel.t > 2) { this.refuel.active = true; P.fuel = Math.min(1, P.fuel + dt * 0.12); f.refueled = true; }
   };
   // flight speed (1x/2x/4x) only applies high up and away from airports
+  // Flight speed 2x/4x only runs when it's safe to skip ahead:
+  // in the air, engine running, at least 1,000 ft above the ground below, at least 4.3 NM (8 km)
+  // from the runway you're heading to, and no ground rising to within 800 ft of you in the next minute of flight.
   Game.prototype.speedNow = function () {
-    var P = this.plane, t = this.target;
-    if (this.simSpeed <= 1 || this.mode !== 'flight' || P.onGround || this.engineOut || P.agl < 300 || (t && t.dist < 8000)) return 1;
-    return this.simSpeed;
+    var P = this.plane, t = this.target, why = '';
+    if (this.simSpeed <= 1) { this.speedWhy = ''; return 1; }
+    if (this.mode !== 'flight' || P.onGround) why = 'on ground';
+    else if (this.engineOut) why = 'engine out';
+    else if (P.agl < 300) why = 'too low';
+    else if (t && t.dist < 8000) why = 'near runway';
+    else {
+      // look ahead along the flight path (every 400 m for the next 60 s), cached for a second
+      if (!this.aheadT || this.time - this.aheadT > 1) {
+        this.aheadT = this.time; this.aheadBlocked = false;
+        var vx = P.vel[0], vz = P.vel[2], gs = Math.hypot(vx, vz) || 1, n = Math.ceil(gs * 60 / 400);
+        for (var k = 1; k <= n; k++) {
+          var d = k * 400, gx = P.pos[0] + vx / gs * d, gz = P.pos[2] + vz / gs * d;
+          var yAt = P.pos[1] + P.vel[1] * (d / gs);
+          if (this.world.groundAt(gx, gz) + 245 > yAt) { this.aheadBlocked = true; break; }
+        }
+      }
+      if (this.aheadBlocked) why = 'terrain ahead';
+    }
+    this.speedWhy = why;
+    return why ? 1 : this.simSpeed;
   };
   Game.prototype.continueAfterStop = function () { // free flight: keep flying from where you stopped
     var f = this.flight; this.mode = 'flight'; f.reportShown = false; f.landing = null; f.rollout = null; this.keys = {};

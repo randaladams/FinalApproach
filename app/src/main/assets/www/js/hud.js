@@ -34,7 +34,7 @@
     if (g.mission && !g.mission.done) this.missionCard(x, g, t, e.hdg); else this.targetCard(x, t, e.hdg);
     if (g.engineOut && !P.onGround) this.engineOutBox(x, g);
     var sp = g.speedNow();
-    if (g.simSpeed > 1) { panel(x, 870, 24, 92, 36, 10, sp > 1 ? 'rgba(92,214,240,0.85)' : 'rgba(5,10,20,0.62)'); text(x, sp > 1 ? sp + 'x SPEED' : '1x near', 916, 48, '700 14px ' + SANS, sp > 1 ? '#06202A' : MU, 'center'); }
+    if (g.simSpeed > 1) { var lbl = sp > 1 ? sp + 'x SPEED' : '1x · ' + g.speedWhy; x.font = '700 14px ' + SANS; var cw = x.measureText(lbl).width + 26; panel(x, 868, 24, cw, 36, 10, sp > 1 ? 'rgba(92,214,240,0.85)' : 'rgba(5,10,20,0.62)'); text(x, lbl, 868 + cw / 2, 48, '700 14px ' + SANS, sp > 1 ? '#06202A' : MU, 'center'); }
     this.minimap(x, g, e.hdg);
     this.panel(x, g, e, cockpit);
     if (t.gs !== undefined) this.approach(x, t);
@@ -290,11 +290,22 @@
     list = shown;
     g.hornOn = list.some(function (w) { return w[0] !== 'LEAVING AREA · TURN BACK' && w[0] !== 'OVERSPEED' && w[0] !== 'LOW FUEL'; });
     var pulse = 2.5 + 1.5 * Math.sin(now * 5);
+    // ongoing conditions (low fuel, overspeed, leaving the area) sit in the lower right, out of the way;
+    // urgent ones (stall, pull up, gear up) show above the middle so the runway stays visible
+    var ONGOING = { 'LOW FUEL': 1, 'OVERSPEED': 1, 'LEAVING AREA · TURN BACK': 1 }, ui = 0, oi = 0;
     for (var i = 0; i < list.length; i++) {
-      var w = list[i][0].length * 22 + 50, y = 250 + i * 62;
-      panel(x, 640 - w / 2, y, w, 50, 10, 'rgba(10,20,36,0.82)');
-      x.lineWidth = pulse; x.strokeStyle = list[i][1]; rr(x, 640 - w / 2, y, w, 50, 10); x.stroke();
-      text(x, list[i][0], 640, y + 35, 'bold 28px ' + SANS, list[i][1], 'center');
+      var w, y;
+      if (ONGOING[list[i][0]]) {
+        x.font = 'bold 17px ' + SANS; w = x.measureText(list[i][0]).width + 36; y = 520 - oi * 44; oi++;
+        panel(x, 1085 - w, y, w, 36, 9, 'rgba(10,20,36,0.82)');
+        x.lineWidth = 2; x.strokeStyle = list[i][1]; rr(x, 1085 - w, y, w, 36, 9); x.stroke();
+        text(x, list[i][0], 1085 - w / 2, y + 24, 'bold 17px ' + SANS, list[i][1], 'center');
+      } else {
+        w = list[i][0].length * 22 + 50; y = 172 + ui * 60; ui++;
+        panel(x, 640 - w / 2, y, w, 50, 10, 'rgba(10,20,36,0.82)');
+        x.lineWidth = pulse; x.strokeStyle = list[i][1]; rr(x, 640 - w / 2, y, w, 50, 10); x.stroke();
+        text(x, list[i][0], 640, y + 35, 'bold 28px ' + SANS, list[i][1], 'center');
+      }
     }
   };
 
