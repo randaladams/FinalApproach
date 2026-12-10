@@ -101,7 +101,7 @@ FA.World.prototype = {
     return best;
   },
   valleyDist: function (x, z) {
-    var best = 1e9, vs = this.ap.valleys || [];
+    var best = 1e9, vs = (this.ap.valleys || []).concat(this.approachLines());
     for (var v = 0; v < vs.length; v++) {
       var pts = vs[v];
       for (var k = 0; k < pts.length - 1; k++) {
@@ -112,6 +112,15 @@ FA.World.prototype = {
       }
     }
     return best;
+  },
+  approachLines: function () {
+    if (this._appr) return this._appr;
+    var self = this;
+    this._appr = this.runways.map(function (rw) {
+      var e = rw.len / 2 + 6500;
+      return [[rw.x - rw.dir[0] * e, rw.z - rw.dir[1] * e], [rw.x + rw.dir[0] * e, rw.z + rw.dir[1] * e]];
+    });
+    return this._appr;
   },
   rawHeight: function (x, z) {
     var n = this.noise, h;
@@ -133,7 +142,8 @@ FA.World.prototype = {
           var a = dx * ca + dz * sa, b = -dx * sa + dz * ca;
           var e = Math.sqrt((a / I[2]) * (a / I[2]) + (b / I[3]) * (b / I[3])) * (1 + (n.fbm(x / 900, z / 900, 3) - 0.5) * 0.45);
           if (e < 1) {
-            var v = (1 - e) * (34 + I[4] * n.fbm(x / 1500 + k, z / 1500, 4) * (1 - e) * 1.6);
+            var hill = FA.smooth(250, 900, this.valleyDist(x, z)); // keep hills out of the approach paths
+            var v = (1 - e) * (34 + I[4] * n.fbm(x / 1500 + k, z / 1500, 4) * (1 - e) * 1.6 * hill);
             if (v > best) best = v;
           }
         }
@@ -143,7 +153,7 @@ FA.World.prototype = {
       }
       case 'desert': {
         var m = n.fbm(x / 2600, z / 2600, 4);
-        var mask = FA.smooth(500, 1400, this.corridorDist(x, z, 900, 150));
+        var mask = FA.smooth(500, 1400, Math.min(this.corridorDist(x, z, 900, 150), this.valleyDist(x, z)));
         var mesa = (FA.smooth(0.56, 0.6, m) * 170 + FA.smooth(0.67, 0.7, m) * 130) * mask;
         h = 1300 + (n.fbm(x / 6000, z / 6000, 3) - 0.5) * 90 + mesa + (n.fbm(x / 420, z / 420, 2) - 0.5) * 12;
         break;
@@ -159,6 +169,15 @@ FA.World.prototype = {
   },
   finalHeight: function (x, z) {
     var h = this.rawHeight(x, z);
+    // guarantee: terrain under both approach paths stays well below the 3-degree glide path
+    var T3 = Math.tan(3 * FA.DEG) * 0.4;
+    for (var q = 0; q < this.runways.length; q++) {
+      var r = this.runways[q], lq = this.local(r, x, z), out = Math.abs(lq.along) - r.len / 2;
+      if (out <= 0 || out > 7000) continue;
+      var wgt = 1 - FA.smooth(180, 700, Math.abs(lq.across));
+      var allowed = r.elev + out * T3;
+      if (wgt > 0 && h > allowed) h -= (h - allowed) * wgt;
+    }
     // flatten around runways
     for (var k = 0; k < this.runways.length; k++) {
       var rw = this.runways[k], l = this.local(rw, x, z);

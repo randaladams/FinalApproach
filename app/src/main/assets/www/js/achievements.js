@@ -7,7 +7,7 @@ FA.Save = {
     return {
       v: 1, ach: {},
       stats: { flights: 0, landings: 0, crashes: 0, softest: null, aStreak: 0, airports: {}, flightTime: 0 },
-      settings: { pitchMode: 'pilot', assist: true, volume: 7, quality: 1, units: 'aviation', lightning: 'soft' }
+      settings: { pitchMode: 'pilot', assist: true, volEngine: 7, volEnv: 7, volFx: 7, quality: 1, units: 'aviation', lightning: 'soft' }
     };
   },
   load: function () {
@@ -17,7 +17,11 @@ FA.Save = {
     if (!d || d.v !== 1) d = def;
     d.ach = d.ach || {};
     d.stats = Object.assign(def.stats, d.stats || {});
+    var old = d.settings && d.settings.volume;
     d.settings = Object.assign(def.settings, d.settings || {});
+    if (old !== undefined && d.settings.volume !== undefined) { // older saves had one volume
+      d.settings.volEngine = d.settings.volEnv = d.settings.volFx = old; delete d.settings.volume;
+    }
     this.data = d;
     return d;
   },

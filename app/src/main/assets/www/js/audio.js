@@ -1,6 +1,6 @@
 'use strict';
 // All sounds are synthesized with WebAudio (no audio files).
-FA.Audio = function () { this.ctx = null; this.vol = 0.7; this.active = false; };
+FA.Audio = function () { this.ctx = null; this.vols = { engine: 0.7, env: 0.7, fx: 0.7 }; this.active = false; };
 FA.Audio.prototype = {
   init: function () {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
@@ -8,7 +8,10 @@ FA.Audio.prototype = {
     if (!AC) return;
     try { this.ctx = new AC(); } catch (e) { return; }
     var c = this.ctx;
-    this.master = c.createGain(); this.master.gain.value = this.vol; this.master.connect(c.destination);
+    this.master = c.createGain(); this.master.gain.value = 1; this.master.connect(c.destination);
+    // three mixer channels, each with its own volume setting
+    this.bus = {};
+    for (var b in this.vols) { this.bus[b] = c.createGain(); this.bus[b].gain.value = this.vols[b]; this.bus[b].connect(this.master); }
     // noise source shared by wind, rain and effects
     var len = c.sampleRate * 2, buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
     for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
@@ -24,7 +27,7 @@ FA.Audio.prototype = {
     var am = c.createGain(); am.gain.value = 0.75;
     this.lfo.connect(this.lfoGain); this.lfoGain.connect(am.gain);
     this.osc1.connect(this.engFilter); this.osc2.connect(o2g); o2g.connect(this.engFilter);
-    this.engFilter.connect(am); am.connect(this.engGain); this.engGain.connect(this.master);
+    this.engFilter.connect(am); am.connect(this.engGain); this.engGain.connect(this.bus.engine);
     this.osc1.start(); this.osc2.start(); this.lfo.start();
     // wind
     this.wind = this.loopNoise('bandpass', 400, 0.8);
@@ -34,16 +37,20 @@ FA.Audio.prototype = {
     this.horn = c.createOscillator(); this.horn.type = 'square'; this.horn.frequency.value = 430;
     this.hornGain = c.createGain(); this.hornGain.gain.value = 0;
     var hf = c.createBiquadFilter(); hf.type = 'lowpass'; hf.frequency.value = 1400;
-    this.horn.connect(hf); hf.connect(this.hornGain); this.hornGain.connect(this.master); this.horn.start();
+    this.horn.connect(hf); hf.connect(this.hornGain); this.hornGain.connect(this.bus.fx); this.horn.start();
   },
   loopNoise: function (type, freq, q) {
     var c = this.ctx, src = c.createBufferSource(); src.buffer = this.noiseBuf; src.loop = true;
     var f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
     var g = c.createGain(); g.gain.value = 0;
-    src.connect(f); f.connect(g); g.connect(this.master); src.start();
+    src.connect(f); f.connect(g); g.connect(this.bus.env); src.start();
     return { f: f, g: g };
   },
-  setVolume: function (v) { this.vol = v; if (this.master) this.master.gain.value = v; },
+  // settings: volEngine / volEnv / volFx, each 0..10
+  setVolumes: function (st) {
+    this.vols = { engine: st.volEngine / 10, env: st.volEnv / 10, fx: st.volFx / 10 };
+    if (this.bus) for (var b in this.vols) this.bus[b].gain.value = this.vols[b];
+  },
   set: function (param, value, tc) {
     if (!this.ctx) return;
     param.setTargetAtTime(value, this.ctx.currentTime, tc || 0.08);
@@ -64,27 +71,27 @@ FA.Audio.prototype = {
     this.set(this.hornGain.gain, on && s.horn ? 0.05 : 0, 0.02);
   },
   silence: function () { this.update({ active: false, rpm: 0, ias: 0, precip: 0, horn: false }); },
-  burst: function (type, freq, q, dur, vol, attack) {
+  burst: function (type, freq, q, dur, vol, attack, bus) {
     if (!this.ctx) return;
     var c = this.ctx, t = c.currentTime, src = c.createBufferSource(); src.buffer = this.noiseBuf;
     var f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
     var g = c.createGain(); g.gain.setValueAtTime(0.0001, t);
     g.gain.linearRampToValueAtTime(vol, t + (attack || 0.01));
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    src.connect(f); f.connect(g); g.connect(this.master); src.start(t, Math.random()); src.stop(t + dur + 0.1);
+    src.connect(f); f.connect(g); g.connect(this.bus[bus || 'fx']); src.start(t, Math.random()); src.stop(t + dur + 0.1);
   },
   tone: function (freq, dur, vol, type, delay) {
     if (!this.ctx) return;
     var c = this.ctx, t = c.currentTime + (delay || 0), o = c.createOscillator(), g = c.createGain();
     o.type = type || 'sine'; o.frequency.value = freq;
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur + 0.05);
+    o.connect(g); g.connect(this.bus.fx); o.start(t); o.stop(t + dur + 0.05);
   },
   touchdown: function (k) { this.burst('bandpass', 1900, 2, 0.35, 0.18 * k + 0.05); this.tone(70, 0.25, 0.25 * k, 'sine'); },
   crash: function () { this.burst('lowpass', 500, 0.7, 2.2, 0.9, 0.02); this.burst('lowpass', 120, 0.7, 3.0, 0.8, 0.05); },
   thunder: function (delay, k) {
     var self = this;
-    setTimeout(function () { self.burst('lowpass', 160, 0.6, 3.5, 0.55 * k, 0.25); self.burst('lowpass', 70, 0.6, 4.0, 0.5 * k, 0.4); }, delay * 1000);
+    setTimeout(function () { self.burst('lowpass', 160, 0.6, 3.5, 0.55 * k, 0.25, 'env'); self.burst('lowpass', 70, 0.6, 4.0, 0.5 * k, 0.4, 'env'); }, delay * 1000);
   },
   chime: function () { this.tone(880, 0.25, 0.18); this.tone(1318, 0.45, 0.16, 'sine', 0.12); },
   click: function () { this.tone(720, 0.05, 0.08, 'triangle'); },

@@ -82,6 +82,16 @@
     this.wind = { from: from, kt: spd, gust: wx.gust, dir: V.scale([-FA.hdgVec(from)[0], 0, -FA.hdgVec(from)[1]], 1) };
     var hv = FA.hdgVec(from), end = (hv[0] * rw.dir[0] + hv[1] * rw.dir[1]) >= 0 ? 0 : 1;
     if (o.end !== undefined) end = o.end;
+    // never start an approach that runs into terrain: try the other end, otherwise start higher
+    var climbOver = 0;
+    if (o.start === 'final') {
+      var c0 = this.approachClearance(world, rw, end);
+      if (c0 < 0) {
+        var c1 = this.approachClearance(world, rw, 1 - end);
+        if (c1 >= 0 && o.end === undefined) end = 1 - end;
+        else climbOver = -Math.min(c0, c1 >= 0 ? c0 : c1) ;
+      }
+    }
     var s = end === 0 ? 1 : -1, landHdg = end === 0 ? rw.hdg : (rw.hdg + 180) % 360;
     var aim = rw.surface === 'asphalt' ? 300 : Math.min(120, rw.len * 0.2);
     var P = this.plane, p, y;
@@ -91,7 +101,8 @@
     } else if (o.start === 'final') {
       var Dd = 4800;
       p = world.toWorld(rw, s * (-rw.len / 2 + aim - Dd), 0);
-      y = rw.elev + 1.35 + Dd * Math.tan(3 * D);
+      y = rw.elev + 1.35 + Dd * Math.tan(3 * D) + climbOver;
+      y = Math.max(y, world.groundAt(p[0], p[1]) + 120);
       P.reset({ pos: [p[0], y, p[1]], hdg: landHdg, pitch: 1, speed: 36, vs: -36 * Math.tan(3 * D), gear: true, flaps: 1, throttle: 0.36 });
     } else {
       var off = 7000, ang = (landHdg + 180 + 25) % 360, hvv = FA.hdgVec(ang), th = world.toWorld(rw, s * (-rw.len / 2), 0);
@@ -148,6 +159,17 @@
       }
     });
     return { pts: pts, top: [x, top, z], dist: dist, age: 0 };
+  };
+
+  // smallest margin (m) between the 3-degree glide path and the terrain, minus what's needed; < 0 means blocked
+  Game.prototype.approachClearance = function (world, rw, end) {
+    var s = end === 0 ? 1 : -1, aim = rw.surface === 'asphalt' ? 300 : Math.min(120, rw.len * 0.2), worst = 1e9;
+    for (var d = 400; d <= 5200; d += 50) {
+      var q = world.toWorld(rw, s * (-rw.len / 2 + aim - d), 0), glide = rw.elev + d * Math.tan(3 * D);
+      var need = Math.min(90, glide - rw.elev) * 0.6;
+      worst = Math.min(worst, glide - world.groundAt(q[0], q[1]) - need);
+    }
+    return worst;
   };
 
   Game.prototype.say = function (title, text, dur) { this.messages = [{ title: title, text: text, t: dur || 4 }]; };
@@ -440,7 +462,7 @@
         var s = end === 0 ? 1 : -1, th = W.toWorld(rw, s * (-rw.len / 2), 0);
         var dx = th[0] - P.pos[0], dz = th[1] - P.pos[2], d = Math.sqrt(dx * dx + dz * dz);
         var align = fh[0] * rw.dir[0] * s + fh[2] * rw.dir[1] * s;
-        var score = d + (1 - align) * 2500 + (rw.main ? 0 : 1500) - (rw === self.preferRw ? 4000 : 0);
+        var score = d + (1 - align) * 2500 + (rw.main ? 0 : 1500) - (rw === self.preferRw ? 9000 : 0);
         if (!best || score < best.score) best = { rw: rw, end: end, score: score, dist: d, th: th };
       }
     });

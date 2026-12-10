@@ -18,7 +18,7 @@ FA.AIRPORTS = [
       { name: 'Pine Ridge', x: 0, z: 0, hdg: 90, len: 1500, wid: 30, elev: 650, surface: 'asphalt', main: true },
       { name: 'Cedar Creek Strip', x: -1500, z: -5600, hdg: 0, len: 520, wid: 20, elev: 'auto', surface: 'grass' }
     ],
-    valleys: [[[-10000, 0], [-4000, 300], [0, 0], [4000, -250], [10000, 200]], [[-1500, 0], [-1500, -3000], [-1500, -7500]]],
+    valleys: [[[-10000, 0], [-4000, 300], [0, 0], [4000, -250], [10000, 200]], [[-1500, 0], [-1500, -3000], [-1500, -7500], [-1500, -10500]]],
     town: { x: 3600, z: -150 }
   },
   {
@@ -45,9 +45,9 @@ FA.AIRPORTS = [
     desc: 'Snow-covered fjord with towering peaks. Short runway, cold air and tricky winds.',
     runways: [
       { name: 'Glacier Point', x: 0, z: 0, hdg: 40, len: 1300, wid: 30, elev: 120, surface: 'asphalt', main: true },
-      { name: 'Ice Field Strip', x: 3600, z: -3200, hdg: 130, len: 600, wid: 22, elev: 'auto', surface: 'snow' }
+      { name: 'Ice Field Strip', x: 3600, z: -3200, hdg: 47, len: 600, wid: 22, elev: 'auto', surface: 'snow' }
     ],
-    valleys: [[[-7000, 8340], [0, 0], [7000, -8340]], [[0, 0], [1800, -1700], [3600, -3200], [5200, -4600]]],
+    valleys: [[[-7000, 8340], [0, 0], [7000, -8340]], [[0, 0], [1800, -1700], [3600, -3200], [5200, -4600], [8600, -7800]]],
     town: { x: -1700, z: 900 }
   }
 ];

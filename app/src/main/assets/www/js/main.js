@@ -13,7 +13,7 @@
   var glc = document.getElementById('gl'), hudc = document.getElementById('hud'), uiRoot = document.getElementById('ui');
   var R, A = new FA.Audio(), G, H, U;
   try { R = new FA.Renderer(glc); } catch (e) { FA.fatal(e); return; }
-  A.setVolume(S.settings.volume / 10);
+  A.setVolumes(S.settings);
   G = new FA.Game(R, A);
   H = new FA.HUD(hudc);
   U = new FA.UI(uiRoot, G, A);

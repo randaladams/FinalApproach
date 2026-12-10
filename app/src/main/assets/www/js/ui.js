@@ -311,7 +311,7 @@ FA.pitchUpKey = function () { return FA.Save.data.settings.pitchMode === 'pilot'
       var self = this, S = FA.Save.data.settings; s.from = o.from || s.from || 'main';
       s.el.className = 'screen ' + (s.from === 'pause' ? 'dim' : 'solid') + ' on';
       s.el.innerHTML = '<div style="position:absolute;left:64px;top:40px" class="h1">Settings</div>' +
-        '<div id="rows" style="position:absolute;left:64px;top:116px;width:720px;display:flex;flex-direction:column;gap:10px"></div>' +
+        '<div id="rows" style="position:absolute;left:64px;top:106px;width:720px;display:flex;flex-direction:column;gap:8px"></div>' +
         '<div id="note" style="position:absolute;left:840px;top:116px;width:376px;font-size:16px;line-height:1.5;color:#B4C3D6"></div>' +
         hints(['move', 'change', 'back']);
       var rows = s.el.querySelector('#rows'), note = s.el.querySelector('#note');
@@ -321,22 +321,26 @@ FA.pitchUpKey = function () { return FA.Save.data.settings.pitchMode === 'pilot'
           'Pilot style works like a real control stick: push forward (Up) to dive, pull back (Down) to climb. Arcade style flips it.'],
         ['FLIGHT ASSIST', function () { return S.assist ? 'On' : 'Off'; }, function () { S.assist = !S.assist; },
           'With assist on, the wings level themselves when you let go and the plane holds its climb or descent. Turn it off for a more hands-on feel.'],
-        ['SOUND VOLUME', function () { return S.volume + ' / 10'; }, function (d) { S.volume = FA.clamp(S.volume + d, 0, 10); self.A.setVolume(S.volume / 10); },
-          'Engine, wind, rain and warnings are all generated live.'],
+        ['ENGINE VOLUME', function () { return S.volEngine + ' / 10'; }, function (d) { S.volEngine = FA.clamp(S.volEngine + d, 0, 10); self.A.setVolumes(S); },
+          'The engine and propeller.'],
+        ['ENVIRONMENT VOLUME', function () { return S.volEnv + ' / 10'; }, function (d) { S.volEnv = FA.clamp(S.volEnv + d, 0, 10); self.A.setVolumes(S); },
+          'Wind rushing past, rain and thunder.'],
+        ['ALERTS + EFFECTS', function () { return S.volFx + ' / 10'; }, function (d) { S.volFx = FA.clamp(S.volFx + d, 0, 10); self.A.setVolumes(S); self.A.beep(); },
+          'Stall horn, warnings, altitude call-out beeps, touchdowns, gear and flap motors, and menu sounds.'],
         ['GRAPHICS', function () { return q[S.quality]; }, function (d) { S.quality = (S.quality + d + 3) % 3; if (FA.onQuality) FA.onQuality(); },
           'Balanced is smooth on the Fire TV Stick 4K. Try Sharp if it stays smooth, or Performance if it stutters.'],
         ['LIGHTNING', function () { return S.lightning === 'off' ? 'Off' : 'On'; }, function () { S.lightning = S.lightning === 'off' ? 'soft' : 'off'; },
           'In thunderstorms, lightning bolts appear out in the sky (the screen does not flash). Turn them off if you prefer; you will still hear the thunder.']
       ];
       s.items = defs.map(function (d) {
-        var el = document.createElement('div'); el.className = 'row';
-        el.innerHTML = '<span class="lbl">' + d[0] + '</span><span class="arr">' + FA.icon('left', '#5CD6F0', 22) + '</span><span class="val"></span><span class="arr">' + FA.icon('right', '#5CD6F0', 22) + '</span>';
+        var el = document.createElement('div'); el.className = 'row'; el.style.height = '56px';
+        el.innerHTML = '<span class="lbl" style="width:210px">' + d[0] + '</span><span class="arr">' + FA.icon('left', '#5CD6F0', 22) + '</span><span class="val"></span><span class="arr">' + FA.icon('right', '#5CD6F0', 22) + '</span>';
         rows.appendChild(el);
         var val = el.querySelector('.val'); val.textContent = d[1]();
         function ch(dir) { d[2](dir); FA.Save.save(); val.textContent = d[1](); }
         return { el: el, left: function () { ch(-1); }, right: function () { ch(1); }, select: function () { ch(1); }, onFocus: function () { note.textContent = d[3]; } };
       });
-      var reset = document.createElement('div'); reset.className = 'btn danger'; reset.style.marginTop = '14px';
+      var reset = document.createElement('div'); reset.className = 'btn danger'; reset.style.marginTop = '8px'; reset.style.height = '52px';
       reset.innerHTML = '<span>Reset all progress</span><span class="sub">Achievements and stats</span>';
       rows.appendChild(reset);
       var armed = false;
