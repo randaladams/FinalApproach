@@ -30,7 +30,7 @@ New builds install over the old one, and your achievements are kept.
 | Remote button | In flight |
 |---|---|
 | D-pad Up / Down | Pitch. Pilot style (default): Up = nose down, Down = nose up. You can flip this in Settings. |
-| D-pad Left / Right | Bank and turn. Steers the nose wheel on the ground. |
+| D-pad Left / Right | Bank and turn. With assist on, the bank stays when you let go and the turn holds altitude; it pauses at a standard 2-minute turn (3°/s) and at wings level, max 45°. Roll back to level to stop turning. Steers the nose wheel on the ground. |
 | Fast-forward / Rewind (hold) | Throttle up / down |
 | Select | In the air: tap to cycle flaps (Up, 1, Full). On the ground: tap to step the brakes Light, Medium, Hard, Off (hold to change flaps). Adding power releases the brakes. |
 | Play/Pause | Landing gear up / down |

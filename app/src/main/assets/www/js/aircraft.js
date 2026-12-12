@@ -28,7 +28,7 @@
     this.brakeLevel = 0; // 0 off, 1 light, 2 medium, 3 hard
     this.p = 0; this.q = 0; this.yr = 0;
     this.alpha = 0; this.beta = 0; this.ias = o.speed || 0; this.stalled = false; this.wingDrop = 0;
-    this.vhatPrev = null; this.propAngle = 0; this.time = 0; this.vtrim = undefined; this.hdgHold = null;
+    this.vhatPrev = null; this.propAngle = 0; this.time = 0; this.vtrim = undefined; this.hdgHold = null; this.bankCmd = 0; this.turnHold = null; this.bankPause = 0; this.bankStop = false;
     this.agl = 0; this.surface = 'terrain';
     this.crashed = false;
     this.fuel = o.fuel !== undefined ? o.fuel : 1; // 0..1 of a full tank
@@ -127,7 +127,7 @@
       this.stalled = false;
       this.vtrim = this.stallSpeed() * 1.35;
     } else {
-      if (this.wasOnGround) { this.wasOnGround = false; this.hdgHold = null; }
+      if (this.wasOnGround) { this.wasOnGround = false; this.hdgHold = null; this.bankCmd = 0; this.turnHold = null; }
       var gamma = Math.asin(FA.clamp(vhat[1], -1, 1)), cphi = Math.cos(e.bank);
       var pathRate = 0;
       if (this.vhatPrev) pathRate = V.dot(V.cross(this.vhatPrev, vhat), r) / dt;
@@ -141,6 +141,17 @@
         var approach = this.gearPos > 0.9 && this.agl < 150 && !this.engineFailed;
         var handsOff = Math.abs(ctl.pitch) <= 0.05;
         var spd = !handsOff ? 0 : approach ? -pathRate * Vsp / G * 0.8 : FA.clamp((Vsp - this.vtrim) * 0.05 - pathRate * Vsp / G * 0.8, -0.45, 0.45);
+        // hands-off in a turn: hold the altitude (or the climb/descent you rolled in with) instead of the
+        // speed, so a long turn doesn't slowly sink. Throttle then sets the speed. Too slow: back to speed hold.
+        this.vsAvg = (this.vsAvg || 0) + (this.vel[1] - (this.vsAvg || 0)) * Math.min(1, dt / 4); // smoothed climb rate (ignores gusts)
+        var turning = this.bankCmd && Math.abs(e.bank) > 4 * D;
+        if (turning && handsOff && !approach && Vsp > vsNow * 1.3) {
+          if (!this.turnHold) this.turnHold = Math.abs(this.vsAvg || 0) < 3 ? { alt: this.pos[1] } : { gamma: FA.clamp(Math.asin(FA.clamp((this.vsAvg || 0) / Vsp, -1, 1)), -8 * D, 8 * D) };
+          var gHold = this.turnHold.alt !== undefined ? FA.clamp((this.turnHold.alt - this.pos[1]) * 0.003, -3 * D, 3 * D) : this.turnHold.gamma;
+          spd = FA.clamp((gHold - gamma) * 6 - pathRate * Vsp / G * 0.8, -0.45, 0.6);
+        } else if (this.turnHold && !turning) {
+          this.turnHold = null; this.vtrim = FA.clamp(Vsp, vsNow * 1.25, 75); // keep the speed you have after the turn
+        } else if (!handsOff) this.turnHold = null;
         var auth = 1.0 + 2.0 * FA.clamp((Vsp - 35) / 35, 0, 1); // gentler at landing speeds, up to +3 g when fast
         var nz = base + spd + (ctl.pitch > 0 ? ctl.pitch * auth : ctl.pitch * 0.75 * auth);
         var flareH = FA.clamp(-this.vel[1] * 2.2, 8, 25); // start sooner when coming down fast
@@ -164,14 +175,33 @@
       this.wingDrop *= Math.exp(-dt * 0.8);
       qT = FA.clamp(qT, -1.3, 1.3);
       pT = ctl.roll * 1.7 * cc;
+      // assist: Left/Right set a bank angle that stays when you let go, so a turn keeps going on its own.
+      // It pauses at the bank for a standard 2-minute turn (3 degrees a second) and at wings level.
+      if (ctl.assist && !this.stalled && Math.abs(e.pitch) < 45 * D && Math.abs(e.bank) < 1.3) {
+        if (this.bankCmd === undefined || this.bankCmd === null) this.bankCmd = 0;
+        var std = FA.clamp(Math.atan(3 * D * Vsp / G) * 1.25, 10 * D, 30 * D);
+        this.stdBank = std;
+        if (Math.abs(ctl.roll) > 0.05) {
+          var prev = this.bankCmd, nb = prev + ctl.roll * 24 * D * dt;
+          if (this.bankPause > 0) { this.bankPause -= dt; nb = prev; }
+          else if (this.bankStop) nb = prev;                                                    // stopped at level: let go first
+          else if (prev !== 0 && prev * nb <= 0) { nb = 0; this.bankStop = true; }               // rolled back to wings level
+          else if (Math.abs(prev) < std && Math.abs(nb) >= std && prev * ctl.roll >= 0) { nb = Math.sign(nb) * std; this.bankPause = 0.7; } // 2-minute turn
+          this.bankCmd = FA.clamp(nb, -45 * D, 45 * D); // 45 degrees max with assist (a steep turn)
+        } else {
+          this.bankStop = false; this.bankPause = 0;
+          if (Math.abs(this.bankCmd) < 2 * D) this.bankCmd = 0;
+        }
+        if (this.bankCmd !== 0 || Math.abs(ctl.roll) > 0.05) pT = FA.clamp((this.bankCmd - e.bank) * 2.0, -0.9, 0.9);
+      } else this.bankCmd = 0;
       // assist: bank protection at 67 degrees
       if (ctl.assist && Math.abs(e.bank) > 67 * D && Math.abs(e.bank) < 120 * D && ctl.roll * e.bank > 0) pT = -(e.bank - Math.sign(e.bank) * 67 * D) * 2;
       // assist: level the wings when you let go, then hold that heading with small bank corrections
-      if (Math.abs(ctl.roll) > 0.05 || Math.abs(e.pitch) > 45 * D || !ctl.assist) this.hdgHold = null;
+      if (Math.abs(ctl.roll) > 0.05 || this.bankCmd || Math.abs(e.pitch) > 45 * D || !ctl.assist) this.hdgHold = null;
       // hold the ground track (direction of travel), so a crosswind can't push you off your line
       var track = FA.vecHdg(this.vel[0], this.vel[2]);
       if (this.hdgHold === null && Math.abs(e.bank) < 3 * D) this.hdgHold = track;
-      if (ctl.assist && Math.abs(ctl.roll) < 0.05 && Math.abs(e.bank) < 1.3 && !this.stalled) {
+      if (ctl.assist && Math.abs(ctl.roll) < 0.05 && !this.bankCmd && Math.abs(e.bank) < 1.3 && !this.stalled) {
         var bankT = this.hdgHold === null ? 0 : FA.clamp(FA.wrapAngle((this.hdgHold - track) * D) * 2.0, -10 * D, 10 * D);
         pT = -(e.bank - bankT) * 1.0;
       }

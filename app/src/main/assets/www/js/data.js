@@ -135,6 +135,7 @@ FA.version = function () {
 };
 FA.buildOf = function (v) { var m = /\.(\d+)$/.exec(v || ''); return m ? +m[1] : 0; };
 FA.CHANGES = [
+  { build: 18, items: ['Smoother turns: the bank stays when you let go', 'Turns hold your altitude; easy 2-minute turns', 'No takeoff radio calls after going back 2 minutes'] },
   { build: 17, items: ['Go back 2 minutes after a crash on a mission (1 star max)', 'Flight speed only stops for ground within 2 NM', 'Every mission starts with a full tank', 'Louder thunder', 'Confirm before quitting or exiting', 'Version number and this list'] },
   { build: 16, items: ['Landing fix: no more bouncing after touchdown', 'Steadier 2x / 4x flight speed', '9 new missions (18 total)'] },
   { build: 15, items: ['Warnings moved to the lower right', 'More fuel on missions', 'Flight speed watches the terrain ahead'] }

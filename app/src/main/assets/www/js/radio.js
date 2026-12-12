@@ -196,6 +196,8 @@
         this.f = f; this.queue = []; this.stop(); this.caption = null;
         this.s = S = { t: 0, intro: false, cleared: G.opts.start === 'final', tookOff: false, gearNag: false, high: 0, low: 0, saidHigh: false, saidLow: false,
           gaT: G.goAroundT, cT: G.circuitT, legT: G.missionLegT, doneT: G.missionDoneT, towerAp: G.startAp, lowFuel: false, eng: false, eng2: false, fuelOn: false, hurry: false, lastLanding: null, crash: false, chatT: 75 + Math.random() * 50, chats: 0, stallT: -99, lowPass: null, far: false, bolt: false, gearShort: false, sinceTO: 0 };
+        // back in time after a crash: carry on quietly, no fresh takeoff clearance
+        if (f.resumed) { S.intro = true; S.cleared = true; S.tookOff = f.everAirborne || !P.onGround; S.sinceTO = 999; S.towerAp = this.ctx(G).here || G.startAp; }
       }
       if (G.mode !== 'flight' && !f.crashed) return;
       S.t += dt;

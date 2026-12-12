@@ -216,7 +216,7 @@ FA.MISSIONS = [
     M.snaps = M.snaps.filter(function (x) { return x.t <= snap.t; });
     var sp = snap.plane;
     for (var k in sp) P[k] = Array.isArray(sp[k]) ? sp[k].slice() : sp[k];
-    P.crashed = false;
+    P.crashed = false; P.turnHold = null;
     this.engineOut = snap.engineOut ? JSON.parse(JSON.stringify(snap.engineOut)) : null;
     this.airTime = snap.airTime; this.time = snap.t;
     M.leg = snap.leg; M.comfort = snap.comfort; M.grades = snap.grades.slice(); M.done = false; M.rewound++;
@@ -225,7 +225,7 @@ FA.MISSIONS = [
       startedOnGround: P.onGround, airborneSince: P.onGround ? null : 0, liftoffRunway: null,
       everAirborne: snap.everAirborne, firstFlightDone: true, landing: null, rollout: null, stoppedT: 0,
       rollAcc: 0, rollIdle: 0, loop: { stage: 0, t: 0 }, stall: null, lowPass: null, callouts: {}, lastTouch: -10,
-      crashed: false, crashT: 0, reportShown: false, canRefuel: snap.canRefuel, earned: []
+      crashed: false, crashT: 0, reportShown: false, canRefuel: snap.canRefuel, earned: [], resumed: true
     };
     this.world.tiles.prebuild({ pos: P.pos, f: P.f }, 12000);
     this.ctl.pitch = 0; this.ctl.roll = 0; this.keys = {}; this.selectDown = null;

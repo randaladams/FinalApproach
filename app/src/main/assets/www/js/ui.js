@@ -84,7 +84,7 @@ FA.pitchUpKey = function () { return FA.Save.data.settings.pitchMode === 'pilot'
     var pilot = FA.Save.data.settings.pitchMode === 'pilot';
     var rows = [
       [104, 'Up / Down: Pitch', pilot ? 'Up = nose down, Down = nose up' : 'Up = nose up, Down = nose down'],
-      [176, 'Left / Right: Bank and turn', 'Steers the nose wheel on the ground'],
+      [176, 'Left / Right: Bank and turn', 'Bank stays when you let go · nose wheel on ground'],
       [248, 'Select: Flaps / Brakes', 'Air: tap for flaps. Ground: tap for brakes', true],
       [312, 'Menu: Camera', 'Chase, cockpit, tower'],
       [380, 'Back: Pause', 'Opens the pause menu'],
@@ -356,7 +356,7 @@ FA.pitchUpKey = function () { return FA.Save.data.settings.pitchMode === 'pilot'
         ['PITCH CONTROL', function () { return S.pitchMode === 'pilot' ? 'Pilot: Up = nose down' : 'Arcade: Up = nose up'; }, function () { S.pitchMode = S.pitchMode === 'pilot' ? 'arcade' : 'pilot'; },
           'Pilot style works like a real control stick: push forward (Up) to dive, pull back (Down) to climb. Arcade style flips it.'],
         ['FLIGHT ASSIST', function () { return S.assist ? 'On' : 'Off'; }, function () { S.assist = !S.assist; },
-          'With assist on, the wings level themselves when you let go and the plane holds its climb or descent. Turn it off for a more hands-on feel.'],
+          'With assist on, Left / Right set a bank that stays when you let go (it pauses at a 2-minute turn), turns hold your altitude, and you roll back to level to stop turning. Turn it off for a more hands-on feel.'],
         ['ENGINE VOLUME', function () { return S.volEngine + ' / 10'; }, function (d) { S.volEngine = FA.clamp(S.volEngine + d, 0, 10); self.A.setVolumes(S); },
           'The engine and propeller.'],
         ['ENVIRONMENT VOLUME', function () { return S.volEnv + ' / 10'; }, function (d) { S.volEnv = FA.clamp(S.volEnv + d, 0, 10); self.A.setVolumes(S); },

@@ -192,6 +192,12 @@
     var vs1 = P.stallSpeed() * FA.KT;
     box(300, 140, 'AIRSPEED', String(Math.round(kt)), 'knots', kt < vs1 * 1.05 && !P.onGround ? RD : (kt > 160 ? AM : TX));
     this.attitude(x, 430, Y + 75, e);
+    // held bank (assist): shows the turn keeps going on its own, and when it's a standard 2-minute turn
+    if (P.bankCmd && !P.onGround) {
+      var bc = P.bankCmd / FA.DEG, two = P.stdBank && Math.abs(P.bankCmd - Math.sign(P.bankCmd) * P.stdBank) < 0.6 * FA.DEG;
+      var bl = (bc > 0 ? 'TURN R ' : 'TURN L ') + Math.round(Math.abs(bc)) + '°' + (two ? ' · 2 MIN' : '');
+      text(x, bl, 430, Y + 146, '700 13px ' + SANS, two ? GR : CY, 'center');
+    }
     box(570, 160, 'ALTITUDE', FA.fmtInt(alt), P.onGround ? 'ft · on ground' : 'ft · ' + FA.fmtInt(agl) + ' above ground');
     var vsr = Math.round(vs / 10) * 10;
     box(710, 120, vs >= 0 ? 'CLIMB' : 'DESCENT', (vsr > 0 ? '+' : '') + FA.fmtInt(vsr), 'ft / min', vs > 150 ? GR : (vs < -900 ? AM : TX));
