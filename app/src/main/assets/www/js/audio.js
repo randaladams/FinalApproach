@@ -8,7 +8,10 @@ FA.Audio.prototype = {
     if (!AC) return;
     try { this.ctx = new AC(); } catch (e) { return; }
     var c = this.ctx;
-    this.master = c.createGain(); this.master.gain.value = 1; this.master.connect(c.destination);
+    this.master = c.createGain(); this.master.gain.value = 1;
+    // soft limiter so loud thunder booms without crackling
+    var lim = c.createDynamicsCompressor(); lim.threshold.value = -4; lim.knee.value = 6; lim.ratio.value = 12; lim.attack.value = 0.003; lim.release.value = 0.25;
+    this.master.connect(lim); lim.connect(c.destination);
     // three mixer channels, each with its own volume setting
     this.bus = {};
     for (var b in this.vols) { this.bus[b] = c.createGain(); this.bus[b].gain.value = this.vols[b]; this.bus[b].connect(this.master); }
@@ -91,7 +94,13 @@ FA.Audio.prototype = {
   crash: function () { this.burst('lowpass', 500, 0.7, 2.2, 0.9, 0.02); this.burst('lowpass', 120, 0.7, 3.0, 0.8, 0.05); },
   thunder: function (delay, k) {
     var self = this;
-    setTimeout(function () { self.burst('lowpass', 160, 0.6, 3.5, 0.55 * k, 0.25, 'env'); self.burst('lowpass', 70, 0.6, 4.0, 0.5 * k, 0.4, 'env'); }, delay * 1000);
+    // close strikes get a sharp crack first; every strike gets a big rolling rumble
+    setTimeout(function () {
+      if (delay < 2) { self.burst('bandpass', 1400, 0.5, 0.35, 0.9 * k, 0.005, 'env'); self.burst('lowpass', 600, 0.7, 0.9, 1.1 * k, 0.01, 'env'); }
+      self.burst('lowpass', 180, 0.6, 3.8, 1.5 * k, 0.12, 'env');
+      self.burst('lowpass', 75, 0.6, 4.5, 1.5 * k, 0.3, 'env');
+      setTimeout(function () { self.burst('lowpass', 120, 0.6, 3.0, 1.0 * k, 0.4, 'env'); }, 700);
+    }, delay * 1000);
   },
   chime: function () { this.tone(880, 0.25, 0.18); this.tone(1318, 0.45, 0.16, 'sine', 0.12); },
   click: function () { this.tone(720, 0.05, 0.08, 'triangle'); },

@@ -249,30 +249,31 @@
   };
   // flight speed (1x/2x/4x) only applies high up and away from airports
   // Flight speed 2x/4x only runs when it's safe to skip ahead:
-  // in the air with the engine running, at least 500 ft above the ground below, at least 2.7 NM (5 km)
-  // from the runway you're heading to, and no ground rising to within 400 ft of your path in the next 40 s.
-  // Once it drops to 1x it waits until things have been clear for 6 seconds, so it doesn't flicker.
+  // in the air with the engine running, at least 2.7 NM (5 km) from the runway you're heading to,
+  // and no ground within 2 NM (3.7 km) ahead or below that comes within 400 ft of your path.
+  // Clouds and weather don't count. Ground further than 2 NM away is ignored.
+  // Once it drops to 1x it waits until things have been clear for 10 seconds, so it doesn't flicker.
+  var SPEED_LOOK = 3704, SPEED_CLEAR = 120;
   Game.prototype.speedNow = function () {
     var P = this.plane, t = this.target, why = '';
     if (this.simSpeed <= 1) { this.speedWhy = ''; return 1; }
     if (this.mode !== 'flight' || P.onGround) why = 'on ground';
     else if (this.engineOut) why = 'engine out';
-    else if (P.agl < 150) why = 'too low';
     else if (t && t.dist < 5000) why = 'near runway';
     else {
-      if (!this.aheadT || this.time - this.aheadT > 1) {
+      if (!this.aheadT || this.time - this.aheadT > 1 || this.time < this.aheadT) {
         this.aheadT = this.time; this.aheadBlocked = false;
-        var vx = P.vel[0], vz = P.vel[2], gs = Math.hypot(vx, vz) || 1, n = Math.ceil(gs * 40 / 400);
-        for (var k = 1; k <= n; k++) {
-          var d = k * 400, gx = P.pos[0] + vx / gs * d, gz = P.pos[2] + vz / gs * d;
+        var vx = P.vel[0], vz = P.vel[2], gs = Math.hypot(vx, vz) || 1;
+        for (var d = 0; d <= SPEED_LOOK; d += 200) {
+          var gx = P.pos[0] + vx / gs * d, gz = P.pos[2] + vz / gs * d;
           var yAt = P.pos[1] + Math.min(P.vel[1], 0) * (d / gs);
-          if (this.world.groundAt(gx, gz) + 120 > yAt) { this.aheadBlocked = true; break; }
+          if (this.world.groundAt(gx, gz) + SPEED_CLEAR > yAt) { this.aheadBlocked = true; break; }
         }
       }
-      if (this.aheadBlocked) why = 'terrain ahead';
+      if (this.aheadBlocked) why = 'terrain within 2 NM';
     }
     var now = performance.now() / 1000;
-    if (why) { this.speedClearAt = now + 6; this.speedWhy = why; return 1; }
+    if (why) { this.speedClearAt = now + 10; this.speedWhy = why; return 1; }
     if (this.speedClearAt && now < this.speedClearAt) { this.speedWhy = 'resuming'; return 1; }
     this.speedWhy = '';
     return this.simSpeed;
@@ -373,6 +374,7 @@
       this.track(dt);
       this.updateRings();
       if (this.missionTick) this.missionTick(dt);
+      if (this.missionSnap) this.missionSnap();
     } else if (f.crashed) {
       f.crashT += dt;
       if (f.crashT > 2.2 && !f.reportShown) { f.reportShown = true; this.mode = 'crash'; if (this.onCrash) this.onCrash(f.crashInfo); }

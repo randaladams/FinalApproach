@@ -17,6 +17,19 @@ FA.pitchUpKey = function () { return FA.Save.data.settings.pitchMode === 'pilot'
     return '<div class="hints">' + list.map(function (k) { return '<span>' + map[k][0] + map[k][1] + '</span>'; }).join('') +
       (right ? '<span class="right">' + right + '</span>' : '') + '</div>';
   }
+  // "What's new" box on the main menu the first few times after an update
+  function whatsNew() {
+    var S = FA.Save.data, v = FA.version(), b = FA.buildOf(v);
+    if (S.seenVersion !== v) { S.seenVersion = v; S.newShows = 3; S.newSince = S.lastBuild || 0; S.lastBuild = b; FA.Save.save(); }
+    if (FA._wnShow === undefined) { FA._wnShow = !!(S.newShows && b); if (FA._wnShow) { S.newShows--; FA.Save.save(); } } // shown for the first 3 launches after an update
+    if (!FA._wnShow) return '';
+    var list = FA.CHANGES.filter(function (c) { return c.build <= b && (c.build > S.newSince || c.build === b); }).slice(0, 2);
+    if (!list.length) return '';
+    return '<div style="position:absolute;right:64px;top:176px;width:420px;padding:18px 22px;border-radius:14px;background:rgba(10,20,36,0.78);border:1px solid rgba(255,181,71,0.35);display:flex;flex-direction:column;gap:6px">' +
+      '<span style="font-size:13px;letter-spacing:2px;color:#FFB547">WHAT\'S NEW · ' + esc(v) + '</span>' +
+      list.map(function (c, i) { return (i ? '<span style="font-size:12px;letter-spacing:2px;color:#9AACC4;margin-top:6px">BUILD ' + c.build + '</span>' : '') + c.items.map(function (t) { return '<span style="font-size:15px;line-height:1.35;color:#E8EEF6">• ' + esc(t) + '</span>'; }).join(''); }).join('') +
+      '</div>';
+  }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
   function biomeArt(b, w, h) {
@@ -88,7 +101,7 @@ FA.pitchUpKey = function () { return FA.Save.data.settings.pitchMode === 'pilot'
     this.root = root; this.game = game; this.A = audio;
     this.screens = {}; this.cur = null;
     this.setup = { ap: 0, wx: 0, tm: 0, start: 0, runway: 0 };
-    var names = ['main', 'setup', 'achievements', 'settings', 'howto', 'pause', 'report', 'crash', 'loading', 'missions', 'mresult'];
+    var names = ['main', 'setup', 'achievements', 'settings', 'howto', 'pause', 'report', 'crash', 'loading', 'missions', 'mresult', 'confirm'];
     for (var i = 0; i < names.length; i++) {
       var el = document.createElement('div'); el.className = 'screen'; el.id = 's-' + names[i]; root.appendChild(el);
       this.screens[names[i]] = { el: el, items: [], index: 0 };
@@ -103,6 +116,23 @@ FA.pitchUpKey = function () { return FA.Save.data.settings.pitchMode === 'pilot'
       if (this['build_' + name]) this['build_' + name](s, opts || {});
       s.el.classList.add('on');
       this.focus(s, s.index || 0);
+    },
+    // Yes/No box drawn over the current screen. Focus starts on the safe choice.
+    confirm: function (title, text, yesLabel, noLabel, onYes) {
+      var self = this, prev = this.cur, s = this.screens.confirm;
+      s.el.className = 'screen on'; s.el.style.background = 'rgba(4,10,20,0.62)'; s.el.style.zIndex = 50;
+      s.el.innerHTML = '<div style="position:absolute;left:340px;top:200px;width:600px;padding:36px 40px;border-radius:18px;background:#0F1C2E;border:1px solid rgba(232,238,246,0.18);display:flex;flex-direction:column;gap:14px;box-shadow:0 20px 60px rgba(0,0,0,0.5)">' +
+        '<div style="font-size:34px;font-weight:700">' + esc(title) + '</div>' +
+        '<div style="font-size:19px;line-height:1.45;color:#B4C3D6">' + esc(text) + '</div>' +
+        '<div id="cfb" style="display:flex;gap:14px;margin-top:12px"></div></div>';
+      var box = s.el.querySelector('#cfb');
+      function close() { s.el.classList.remove('on'); self.cur = prev; }
+      var items = [[noLabel, function () { close(); }], [yesLabel, function () { close(); onYes(); }]];
+      s.nav = 'row';
+      s.items = items.map(function (d) { var b = document.createElement('div'); b.className = 'btn'; b.style.height = '58px'; b.style.minWidth = '200px'; b.textContent = d[0]; box.appendChild(b); return { el: b, select: d[1] }; });
+      s.index = 0; s.back = close;
+      this.cur = 'confirm';
+      this.focus(s, 0);
     },
     hide: function () { for (var k in this.screens) this.screens[k].el.classList.remove('on'); this.cur = null; },
     visible: function () { return this.cur !== null; },
@@ -159,7 +189,8 @@ FA.pitchUpKey = function () { return FA.Save.data.settings.pitchMode === 'pilot'
         '<div class="stat"><span class="k">FLIGHTS</span><span class="v mono">' + st.flights + '</span></div>' +
         '<div class="stat"><span class="k">LANDINGS</span><span class="v mono">' + st.landings + '</span></div>' +
         '<div class="stat"><span class="k">SOFTEST</span><span class="v mono" style="color:#5CD6F0">' + (st.softest === null ? '—' : st.softest + ' fpm') + '</span></div></div>' +
-        hints(['move', 'select', 'exit'], 'Final Approach 1.0 · Fire TV');
+        whatsNew() +
+        hints(['move', 'select', 'exit'], 'Final Approach ' + FA.version() + ' · Fire TV');
       var box = s.el.querySelector('#mm');
       var items = [
         ['Missions', '<span class="count mono">' + FA.missionsDone() + ' / ' + FA.MISSIONS.length + '</span>', function () { self.show('missions'); }],
@@ -173,7 +204,7 @@ FA.pitchUpKey = function () { return FA.Save.data.settings.pitchMode === 'pilot'
         var b = document.createElement('div'); b.className = 'btn'; b.style.height = '52px'; b.innerHTML = '<span>' + d[0] + '</span>' + d[1];
         box.appendChild(b); return { el: b, select: d[2] };
       });
-      s.back = function () { if (window.AndroidBridge && AndroidBridge.exit) AndroidBridge.exit(); };
+      s.back = function () { self.confirm('Exit Final Approach?', 'Your achievements and missions are saved.', 'Exit', 'Stay', function () { if (window.AndroidBridge && AndroidBridge.exit) AndroidBridge.exit(); }); };
     },
 
     quick: function () {
@@ -317,7 +348,7 @@ FA.pitchUpKey = function () { return FA.Save.data.settings.pitchMode === 'pilot'
       s.el.innerHTML = '<div style="position:absolute;left:64px;top:40px" class="h1">Settings</div>' +
         '<div id="rows" style="position:absolute;left:64px;top:96px;width:720px;height:560px;overflow:hidden;display:flex;flex-direction:column;gap:6px;padding:4px 0;box-sizing:border-box"></div>' +
         '<div id="note" style="position:absolute;left:840px;top:116px;width:376px;font-size:16px;line-height:1.5;color:#B4C3D6"></div>' +
-        hints(['move', 'change', 'back']);
+        hints(['move', 'change', 'back'], 'Version ' + FA.version());
       var rows = s.el.querySelector('#rows'), note = s.el.querySelector('#note');
       s.scroller = rows;
       var q = ['Performance (960×540)', 'Balanced (1280×720)', 'Sharp (1920×1080)'];
@@ -403,7 +434,10 @@ FA.pitchUpKey = function () { return FA.Save.data.settings.pitchMode === 'pilot'
         g.mission && !g.mission.done ? null : ['Jump to final approach', function () { var t = g.target; self.launch({ ap: t ? t.rw.airport.idx : o.ap, wx: o.wx, tm: o.tm, start: 'final', runway: t ? t.rw.idx : o.runway, end: t ? t.end : undefined }); }],
         ['Settings', function () { self.show('settings', { from: 'pause' }); }],
         ['Achievements', function () { self.show('achievements', { from: 'pause' }); }],
-        ['Quit to main menu', function () { self.quit(); }]
+        ['Quit to main menu', function () {
+          var mis = g.mission && !g.mission.done;
+          self.confirm(mis ? 'Leave this mission?' : 'Leave this flight?', mis ? 'Your progress on ' + g.mission.def.title + ' will be lost.' : 'You will go back to the main menu.', 'Leave', 'Keep flying', function () { self.quit(); });
+        }]
       ];
       s.items = items.filter(Boolean).map(function (d, i) {
         var b = document.createElement('div'); b.className = 'btn'; b.style.height = i === 0 ? '58px' : '50px'; b.textContent = d[0]; box.appendChild(b);
@@ -498,7 +532,7 @@ FA.pitchUpKey = function () { return FA.Save.data.settings.pitchMode === 'pilot'
             '<div style="font-size:15px;line-height:1.7;color:#E8EEF6"><b style="color:#9BE7F7">ROUTE</b><br>' + route.map(esc).join(' &#8594; ') + '</div>' +
             '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px">' +
             '<div class="stat"><span class="k">WEATHER</span><span class="v" style="font-size:17px">' + FA.WEATHER[m.wx].name + ', ' + FA.TIMES[m.tm].name.toLowerCase() + '</span></div>' +
-            '<div class="stat"><span class="k">STARTING FUEL</span><span class="v mono" style="font-size:17px">' + Math.round(m.fuel * 100) + '%</span></div>' +
+            '<div class="stat"><span class="k">FUEL</span><span class="v mono" style="font-size:17px">' + (m.burn ? 'Full · heavy load' : 'Full tank') + '</span></div>' +
             '<div class="stat"><span class="k">' + (m.timeLimit ? 'TIME LIMIT' : 'PASSENGERS') + '</span><span class="v mono" style="font-size:17px">' + (m.timeLimit ? Math.round(m.timeLimit / 60) + ' min' : (m.comfort ? 'Rate comfort' : 'None')) + '</span></div></div>' +
             (st && st.done ? '<div style="font-size:15px;color:#7FE3A0">Completed · best ' + Math.round(st.best) + ' min · ' + new Array(st.stars + 1).join('★') + '</div>' : '<div style="font-size:14px;color:#9AACC4">Tip: stop on any main runway to refuel. Flight speed 2x/4x is in the pause menu.</div>');
         } };
@@ -519,19 +553,23 @@ FA.pitchUpKey = function () { return FA.Save.data.settings.pitchMode === 'pilot'
           '<div style="font-size:56px;font-weight:700">' + esc(m.title) + '</div>' +
           '<div style="font-size:52px;color:#FFB547;letter-spacing:6px">' + stars + '</div>' +
           '<div style="font-size:20px;color:#E8EEF6">' + esc(m.legs[m.legs.length - 1].done) + '</div>' +
-          '<div style="font-size:17px;color:#B4C3D6">Time ' + Math.round(r.mins) + ' min · landings ' + (r.grades.length ? r.grades.join(' ') : '—') + (r.comfort !== null ? ' · passenger comfort ' + r.comfort + '%' : '') + '</div>';
+          '<div style="font-size:17px;color:#B4C3D6">Time ' + Math.round(r.mins) + ' min · landings ' + (r.grades.length ? r.grades.join(' ') : '—') + (r.comfort !== null ? ' · passenger comfort ' + r.comfort + '%' : '') + '</div>'+
+          (r.rewound ? '<div style="font-size:16px;color:#FFB547">You went back in time after a crash, so this run earns 1 star at most.</div>' : '');
       } else {
         body = '<span class="kicker mono" style="color:' + (r.safe ? '#FFB547' : '#FF6B5E') + '">MISSION FAILED</span>' +
           '<div style="font-size:52px;font-weight:700">' + esc(m.title) + '</div>' +
-          '<div style="font-size:22px;line-height:1.45;color:#E8EEF6">' + esc(r.reason) + '</div>';
+          '<div style="font-size:22px;line-height:1.45;color:#E8EEF6">' + esc(r.reason) + '</div>'+
+          (r.crashed && self.game.canRewind() ? '<div style="font-size:17px;color:#B4C3D6">Go back 2 minutes to try that part again. You can still finish, but the mission then earns 1 star at most.</div>' : '');
       }
       s.el.innerHTML = '<div style="position:absolute;left:80px;top:90px;width:700px;display:flex;flex-direction:column;gap:14px">' + body + '</div>' +
         '<div style="position:absolute;left:820px;top:110px;width:380px;display:flex;flex-direction:column;gap:14px">' + (earned ? '<span style="font-size:13px;letter-spacing:2px;color:#FFB547">EARNED</span>' + earned : '') + '</div>' +
         '<div id="rb" style="position:absolute;left:80px;bottom:56px;display:flex;gap:14px"></div>';
       var rb = s.el.querySelector('#rb');
-      var items = [[r.ok ? 'More missions' : 'Try again', function () { if (r.ok) { self.game.active = false; self.A.silence(); self.show('missions'); } else self.launchMission(m); }],
+      var items = [];
+      if (!r.ok && r.crashed && self.game.canRewind()) items.push(['Go back 2 minutes', function () { self.hide(); self.game.rewind(120); }]);
+      items = items.concat([[r.ok ? 'More missions' : 'Restart mission', function () { if (r.ok) { self.game.active = false; self.A.silence(); self.show('missions'); } else self.launchMission(m); }],
         [r.ok ? 'Fly again' : 'Missions', function () { if (r.ok) self.launchMission(m); else { self.game.active = false; self.A.silence(); self.show('missions'); } }],
-        ['Main menu', function () { self.quit(); }]];
+        ['Main menu', function () { self.quit(); }]]);
       s.nav = 'row';
       s.items = items.map(function (d) { var b = document.createElement('div'); b.className = 'btn'; b.style.height = '60px'; b.textContent = d[0]; rb.appendChild(b); return { el: b, select: d[1] }; });
       s.index = 0;

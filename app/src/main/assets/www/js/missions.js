@@ -22,7 +22,7 @@ FA.MISSIONS = [
   {
     id: 'mailrun', title: 'Island Mail Run', type: 'Cargo', icon: 'land', difficulty: 2,
     brief: 'The weekly mail for Pelican Cay is late, and the islanders are waiting. Hop over to the grass strip, drop the sacks, and come back to Coral Key. Breezy today.',
-    start: { ap: 2, runway: 0 }, wx: 2, tm: 0, fuel: 0.85,
+    start: { ap: 2, runway: 0 }, wx: 2, tm: 0, fuel: 1,
     legs: [
       { ap: 2, runway: 1, task: 'Deliver the mail to Pelican Cay Strip', done: 'Mail sacks unloaded. A kid waves at you from the beach.' },
       { ap: 2, runway: 0, task: 'Return to Coral Key', done: 'Back home. Nice island hopping.' }
@@ -31,7 +31,7 @@ FA.MISSIONS = [
   {
     id: 'supplies', title: 'Desert Supply Drop', type: 'Cargo', icon: 'drop', difficulty: 2,
     brief: 'The survey team camped at Coyote Wash is running low on water. Fly out with supplies at sunset and get back to Red Mesa before dark.',
-    start: { ap: 3, runway: 0 }, wx: 0, tm: 1, fuel: 0.8,
+    start: { ap: 3, runway: 0 }, wx: 0, tm: 1, fuel: 1,
     legs: [
       { ap: 3, runway: 1, task: 'Deliver water to Coyote Wash Strip', done: 'The survey team cheers. Fresh water at last.' },
       { ap: 3, runway: 0, task: 'Return to Red Mesa', done: 'Home before dark. Well done.' }
@@ -45,8 +45,8 @@ FA.MISSIONS = [
   },
   {
     id: 'nightfreight', title: 'Night Freight', type: 'Cargo', icon: 'moon', difficulty: 3,
-    brief: 'Overnight parcels from Red Mesa need to reach Coral Key by morning. It is too far on one tank, so stop for fuel at Greenfield on the way.',
-    start: { ap: 3, runway: 0 }, wx: 0, tm: 2, fuel: 0.75,
+    brief: 'Overnight parcels from Red Mesa need to reach Coral Key by morning. It is too far on one tank, so stop for fuel at Greenfield on the way. The load is heavy tonight, so you burn fuel faster.',
+    start: { ap: 3, runway: 0 }, wx: 0, tm: 2, fuel: 1, burn: 1.25,
     legs: [
       { ap: 0, task: 'Refuel at Greenfield', done: 'Fuel truck on the way. Grab a coffee.' },
       { ap: 2, task: 'Deliver the freight to Coral Key', done: 'Parcels delivered before sunrise.' }
@@ -55,7 +55,7 @@ FA.MISSIONS = [
   {
     id: 'rescue', title: 'Glacier Rescue', type: 'Medical', icon: 'snow', difficulty: 4, timeLimit: 18 * 60,
     brief: 'A skier is hurt near the Ice Field. Fly the medic out to the snow strip, pick up the patient and get back to Glacier Point within 18 minutes. It is snowing.',
-    start: { ap: 4, runway: 0 }, wx: 5, tm: 0, fuel: 0.85,
+    start: { ap: 4, runway: 0 }, wx: 5, tm: 0, fuel: 1,
     legs: [
       { ap: 4, runway: 1, task: 'Pick up the injured skier at Ice Field Strip', done: 'Patient loaded and wrapped in blankets.' },
       { ap: 4, runway: 0, task: 'Bring the patient back to Glacier Point', done: 'The ambulance is waiting. The skier will be fine.' }
@@ -82,13 +82,13 @@ FA.MISSIONS = [
   {
     id: 'firstsolo', title: 'First Solo', type: 'Training', icon: 'star', difficulty: 1,
     brief: 'Your instructor is stepping out. Take off from Greenfield, fly a lap around the farms, and land back on the main runway. Calm skies, no rush.',
-    start: { ap: 0, runway: 0 }, wx: 0, tm: 0, fuel: 0.8,
+    start: { ap: 0, runway: 0 }, wx: 0, tm: 0, fuel: 1,
     legs: [{ ap: 0, runway: 0, task: 'Fly a lap and land back at Greenfield', done: 'Your instructor is grinning ear to ear. Welcome to the club.' }]
   },
   {
     id: 'eggs', title: 'Farm Fresh Eggs', type: 'Cargo', icon: 'sun', difficulty: 1,
     brief: 'The diner at Greenfield ran out of eggs. Hop over to Miller Farm Strip, pick up two crates, and bring them back. Easy on the landings.',
-    start: { ap: 0, runway: 0 }, wx: 0, tm: 0, fuel: 0.8, comfort: true,
+    start: { ap: 0, runway: 0 }, wx: 0, tm: 0, fuel: 1, comfort: true,
     legs: [
       { ap: 0, runway: 1, task: 'Pick up the eggs at Miller Farm Strip', done: 'Two crates of eggs, strapped in with lots of padding.' },
       { ap: 0, runway: 0, task: 'Bring the eggs back to Greenfield', done: 'Breakfast is served. Not a single cracked egg.' }
@@ -97,7 +97,7 @@ FA.MISSIONS = [
   {
     id: 'cocoa', title: 'Hot Cocoa Run', type: 'Cargo', icon: 'snow', difficulty: 2,
     brief: 'The ski patrol at Ice Field Strip is out of hot cocoa, and morale is dropping fast. Fly a load up from Glacier Point and come back.',
-    start: { ap: 4, runway: 0 }, wx: 0, tm: 0, fuel: 0.85,
+    start: { ap: 4, runway: 0 }, wx: 0, tm: 0, fuel: 1,
     legs: [
       { ap: 4, runway: 1, task: 'Deliver the cocoa to Ice Field Strip', done: 'The ski patrol cheers. Marshmallows for everyone.' },
       { ap: 4, runway: 0, task: 'Return to Glacier Point', done: 'Home again, smelling faintly of chocolate.' }
@@ -112,7 +112,7 @@ FA.MISSIONS = [
   {
     id: 'vet', title: 'Flying Vet', type: 'Medical', icon: 'tree', difficulty: 2,
     brief: 'A prize cow at Cedar Creek is having trouble calving. Fly Dr. Ruiz the vet out from Pine Ridge, then bring her home.',
-    start: { ap: 1, runway: 0 }, wx: 1, tm: 0, fuel: 0.85,
+    start: { ap: 1, runway: 0 }, wx: 1, tm: 0, fuel: 1,
     legs: [
       { ap: 1, runway: 1, task: 'Fly the vet to Cedar Creek Strip', done: 'Twins! Mother and calves are doing great.' },
       { ap: 1, runway: 0, task: 'Bring Dr. Ruiz home to Pine Ridge', done: 'She is already asleep in the back seat.' }
@@ -140,8 +140,8 @@ FA.MISSIONS = [
   },
   {
     id: 'coastpeaks', title: 'Coast to Peaks', type: 'Cargo', icon: 'moon', difficulty: 5,
-    brief: 'Fresh fish from Coral Key for a fancy restaurant in Pine Ridge, delivered overnight. A long dark haul with a fuel stop at Greenfield. Mountains at the end.',
-    start: { ap: 2, runway: 0 }, wx: 1, tm: 2, fuel: 0.75,
+    brief: 'Fresh fish from Coral Key for a fancy restaurant in Pine Ridge, delivered overnight. A long dark haul with a fuel stop at Greenfield. Mountains at the end. The ice chests are heavy, so you burn fuel faster.',
+    start: { ap: 2, runway: 0 }, wx: 1, tm: 2, fuel: 1, burn: 1.25,
     legs: [
       { ap: 0, task: 'Refuel at Greenfield', done: 'Fuel truck on the way. The fish are still on ice.' },
       { ap: 1, task: 'Deliver the fish to Pine Ridge', done: 'The chef is thrilled. Tonight\'s special is on you.' }
@@ -153,8 +153,9 @@ FA.MISSIONS = [
   var G = FA.Game.prototype;
 
   G.startMission = function (m) {
-    this.startFlight({ ap: m.start.ap, runway: m.start.runway, wx: m.wx, tm: m.tm, start: 'runway', fuel: m.fuel });
-    this.mission = { def: m, leg: 0, t0: this.time, comfort: 100, grades: [], done: false };
+    this.startFlight({ ap: m.start.ap, runway: m.start.runway, wx: m.wx, tm: m.tm, start: 'runway', fuel: 1 });
+    this.plane.burn = m.burn || 1;
+    this.mission = { def: m, leg: 0, t0: this.time, comfort: 100, grades: [], done: false, rewound: 0, snaps: [] };
     this.setLeg();
     var L = m.legs[0];
     this.say(m.title, L.task + '. Take off when ready.', 8);
@@ -188,6 +189,53 @@ FA.MISSIONS = [
     if (left !== null && left <= 0) this.missionFail(M.def.failText || ('Out of time. ' + (M.def.id === 'kidney' ? 'The hospital had to find another donor.' : 'The patient was flown out by helicopter instead.')));
   };
 
+  // ---- rewind: a snapshot every 10 s so a crash on a mission can go back about 2 minutes
+  function clonePlane(P) {
+    var o = {};
+    for (var k in P) {
+      if (!P.hasOwnProperty(k)) continue;
+      var v = P[k];
+      if (v === null || typeof v === 'number' || typeof v === 'boolean' || typeof v === 'string') o[k] = v;
+      else if (Array.isArray(v)) o[k] = v.slice();
+    }
+    return o;
+  }
+  G.missionSnap = function () {
+    var M = this.mission, f = this.flight;
+    if (!M || M.done || f.crashed || this.mode !== 'flight') return;
+    var last = M.snaps[M.snaps.length - 1];
+    if (last && this.time - last.t < 10) return;
+    M.snaps.push({ t: this.time, plane: clonePlane(this.plane), engineOut: this.engineOut ? JSON.parse(JSON.stringify(this.engineOut)) : null,
+      airTime: this.airTime, leg: M.leg, comfort: M.comfort, grades: M.grades.slice(), canRefuel: !!f.canRefuel, everAirborne: f.everAirborne });
+    if (M.snaps.length > 20) M.snaps.shift();
+  };
+  G.canRewind = function () { var M = this.mission; return !!(M && M.snaps && M.snaps.length); };
+  G.rewind = function (secs) {
+    var M = this.mission, P = this.plane, now = this.time, snap = M.snaps[0];
+    for (var i = M.snaps.length - 1; i >= 0; i--) if (M.snaps[i].t <= now - secs) { snap = M.snaps[i]; break; }
+    M.snaps = M.snaps.filter(function (x) { return x.t <= snap.t; });
+    var sp = snap.plane;
+    for (var k in sp) P[k] = Array.isArray(sp[k]) ? sp[k].slice() : sp[k];
+    P.crashed = false;
+    this.engineOut = snap.engineOut ? JSON.parse(JSON.stringify(snap.engineOut)) : null;
+    this.airTime = snap.airTime; this.time = snap.t;
+    M.leg = snap.leg; M.comfort = snap.comfort; M.grades = snap.grades.slice(); M.done = false; M.rewound++;
+    this.setLeg();
+    this.flight = {
+      startedOnGround: P.onGround, airborneSince: P.onGround ? null : 0, liftoffRunway: null,
+      everAirborne: snap.everAirborne, firstFlightDone: true, landing: null, rollout: null, stoppedT: 0,
+      rollAcc: 0, rollIdle: 0, loop: { stage: 0, t: 0 }, stall: null, lowPass: null, callouts: {}, lastTouch: -10,
+      crashed: false, crashT: 0, reportShown: false, canRefuel: snap.canRefuel, earned: []
+    };
+    this.world.tiles.prebuild({ pos: P.pos, f: P.f }, 12000);
+    this.ctl.pitch = 0; this.ctl.roll = 0; this.keys = {}; this.selectDown = null;
+    this.simSpeed = 1; this.camSmooth = null; this.smoke = []; this.shake = 0; this.refuel = null; this.rings = null;
+    this.aheadT = 0; this.speedClearAt = 0;
+    this.active = true; this.mode = 'flight'; this.toasts = []; this.messages = [];
+    this.say('Back ' + Math.round((now - snap.t) / 60 * 2) / 2 + ' minutes', 'You can still finish, but this mission now earns 1 star at most.', 7);
+    if (FA.radio && FA.radio.reset) FA.radio.reset();
+  };
+
   // the plane came to a stop after a landing
   G.missionStop = function (L) {
     var M = this.mission, leg = M.def.legs[M.leg], W = this.world, P = this.plane;
@@ -218,6 +266,7 @@ FA.MISSIONS = [
     var mins = (this.time - M.t0) / 60;
     var gp = { A: 3, B: 2.5, C: 2, D: 1.5, F: 1 }, avg = M.grades.length ? M.grades.reduce(function (s, g) { return s + (gp[g] || 1); }, 0) / M.grades.length : 2;
     var stars = Math.max(1, Math.min(3, Math.round(avg - (m.comfort && M.comfort < 60 ? 1 : 0))));
+    if (M.rewound) stars = 1;
     var prev = S.missions[m.id] || {};
     S.missions[m.id] = { done: true, stars: Math.max(prev.stars || 0, stars), best: prev.best ? Math.min(prev.best, mins) : mins };
     FA.Save.save();
@@ -229,7 +278,7 @@ FA.MISSIONS = [
     if (n >= FA.MISSIONS.length) this.award('all_missions');
     this.missionDoneT = this.time;
     this.mode = 'report';
-    if (this.onMission) this.onMission({ ok: true, def: m, stars: stars, mins: mins, comfort: m.comfort ? Math.round(M.comfort) : null, grades: M.grades, earned: (this.flight.earned || []).slice() });
+    if (this.onMission) this.onMission({ ok: true, rewound: M.rewound, def: m, stars: stars, mins: mins, comfort: m.comfort ? Math.round(M.comfort) : null, grades: M.grades, earned: (this.flight.earned || []).slice() });
   };
 
   G.missionFail = function (why, safe) {

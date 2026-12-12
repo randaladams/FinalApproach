@@ -21,7 +21,7 @@
   U = new FA.UI(uiRoot, G, A);
   G.onReport = function (L) { U.show('report', L); };
   G.onCrash = function (info) {
-    if (G.mission && !G.mission.done) { G.mission.done = true; U.show('mresult', { ok: false, def: G.mission.def, reason: info.reason, earned: [] }); }
+    if (G.mission && !G.mission.done) { G.mission.done = true; U.show('mresult', { ok: false, crashed: true, def: G.mission.def, reason: info.reason, earned: [] }); }
     else U.show('crash', info);
   };
   G.onMission = function (r) { setTimeout(function () { U.show('mresult', r); }, r.ok ? 2500 : 1200); };
