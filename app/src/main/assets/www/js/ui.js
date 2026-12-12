@@ -587,11 +587,13 @@ FA.pitchUpKey = function () { return FA.Save.data.settings.pitchMode === 'pilot'
         '<div id="cb" style="position:absolute;left:80px;bottom:60px;display:flex;gap:14px"></div>';
       var cb = s.el.querySelector('#cb');
       var t = this.game.target;
-      var items = [
+      var items = [];
+      if (this.game.canRewind()) items.push(['Go back 2 minutes', function () { self.hide(); self.game.rewind(120); }]);
+      items = items.concat([
         ['Try again', function () { self.launch(o); }],
         ['Practice the approach', function () { self.launch({ ap: o.ap, wx: o.wx, tm: o.tm, start: 'final', runway: t ? t.rw.idx : o.runway, end: t ? t.end : undefined }); }],
         ['Main menu', function () { self.quit(); }]
-      ];
+      ]);
       s.nav = 'row';
       s.items = items.map(function (d) { var b = document.createElement('div'); b.className = 'btn'; b.style.height = '60px'; b.textContent = d[0]; cb.appendChild(b); return { el: b, select: d[1] }; });
       s.index = 0;

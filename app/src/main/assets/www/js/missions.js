@@ -155,7 +155,7 @@ FA.MISSIONS = [
   G.startMission = function (m) {
     this.startFlight({ ap: m.start.ap, runway: m.start.runway, wx: m.wx, tm: m.tm, start: 'runway', fuel: 1 });
     this.plane.burn = m.burn || 1;
-    this.mission = { def: m, leg: 0, t0: this.time, comfort: 100, grades: [], done: false, rewound: 0, snaps: [] };
+    this.mission = { def: m, leg: 0, t0: this.time, comfort: 100, grades: [], done: false, rewound: 0 };
     this.setLeg();
     var L = m.legs[0];
     this.say(m.title, L.task + '. Take off when ready.', 8);
@@ -189,7 +189,7 @@ FA.MISSIONS = [
     if (left !== null && left <= 0) this.missionFail(M.def.failText || ('Out of time. ' + (M.def.id === 'kidney' ? 'The hospital had to find another donor.' : 'The patient was flown out by helicopter instead.')));
   };
 
-  // ---- rewind: a snapshot every 10 s so a crash on a mission can go back about 2 minutes
+  // ---- rewind: a snapshot every 10 s so any crash can go back about 2 minutes (missions then earn 1 star max)
   function clonePlane(P) {
     var o = {};
     for (var k in P) {
@@ -202,25 +202,24 @@ FA.MISSIONS = [
   }
   G.missionSnap = function () {
     var M = this.mission, f = this.flight;
-    if (!M || M.done || f.crashed || this.mode !== 'flight') return;
-    var last = M.snaps[M.snaps.length - 1];
+    if ((M && M.done) || f.crashed || this.mode !== 'flight') return;
+    var S = this.snaps || (this.snaps = []), last = S[S.length - 1];
     if (last && this.time - last.t < 10) return;
-    M.snaps.push({ t: this.time, plane: clonePlane(this.plane), engineOut: this.engineOut ? JSON.parse(JSON.stringify(this.engineOut)) : null,
-      airTime: this.airTime, leg: M.leg, comfort: M.comfort, grades: M.grades.slice(), canRefuel: !!f.canRefuel, everAirborne: f.everAirborne });
-    if (M.snaps.length > 20) M.snaps.shift();
+    S.push({ t: this.time, plane: clonePlane(this.plane), engineOut: this.engineOut ? JSON.parse(JSON.stringify(this.engineOut)) : null,
+      airTime: this.airTime, leg: M ? M.leg : 0, comfort: M ? M.comfort : 0, grades: M ? M.grades.slice() : [], canRefuel: !!f.canRefuel, everAirborne: f.everAirborne });
+    if (S.length > 20) S.shift();
   };
-  G.canRewind = function () { var M = this.mission; return !!(M && M.snaps && M.snaps.length); };
+  G.canRewind = function () { return !!(this.snaps && this.snaps.length); };
   G.rewind = function (secs) {
-    var M = this.mission, P = this.plane, now = this.time, snap = M.snaps[0];
-    for (var i = M.snaps.length - 1; i >= 0; i--) if (M.snaps[i].t <= now - secs) { snap = M.snaps[i]; break; }
-    M.snaps = M.snaps.filter(function (x) { return x.t <= snap.t; });
+    var M = this.mission, P = this.plane, now = this.time, SN = this.snaps, snap = SN[0];
+    for (var i = SN.length - 1; i >= 0; i--) if (SN[i].t <= now - secs) { snap = SN[i]; break; }
+    this.snaps = SN.filter(function (x) { return x.t <= snap.t; });
     var sp = snap.plane;
     for (var k in sp) P[k] = Array.isArray(sp[k]) ? sp[k].slice() : sp[k];
     P.crashed = false; P.turnHold = null;
     this.engineOut = snap.engineOut ? JSON.parse(JSON.stringify(snap.engineOut)) : null;
     this.airTime = snap.airTime; this.time = snap.t;
-    M.leg = snap.leg; M.comfort = snap.comfort; M.grades = snap.grades.slice(); M.done = false; M.rewound++;
-    this.setLeg();
+    if (M) { M.leg = snap.leg; M.comfort = snap.comfort; M.grades = snap.grades.slice(); M.done = false; M.rewound++; this.setLeg(); }
     this.flight = {
       startedOnGround: P.onGround, airborneSince: P.onGround ? null : 0, liftoffRunway: null,
       everAirborne: snap.everAirborne, firstFlightDone: true, landing: null, rollout: null, stoppedT: 0,
@@ -232,7 +231,8 @@ FA.MISSIONS = [
     this.simSpeed = 1; this.camSmooth = null; this.smoke = []; this.shake = 0; this.refuel = null; this.rings = null;
     this.aheadT = 0; this.speedClearAt = 0;
     this.active = true; this.mode = 'flight'; this.toasts = []; this.messages = [];
-    this.say('Back ' + Math.round((now - snap.t) / 60 * 2) / 2 + ' minutes', 'You can still finish, but this mission now earns 1 star at most.', 7);
+    var back = Math.round((now - snap.t) / 60 * 2) / 2;
+    this.say(back >= 0.5 ? 'Back ' + back + (back === 1 ? ' minute' : ' minutes') : 'Back to the start', M ? 'You can still finish, but this mission now earns 1 star at most.' : 'Take two. You\'ve got this.', 7);
     if (FA.radio && FA.radio.reset) FA.radio.reset();
   };
 

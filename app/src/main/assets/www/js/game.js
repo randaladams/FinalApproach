@@ -119,7 +119,7 @@
     }
     P.fuel = o.fuel !== undefined ? o.fuel : 1;
     this.engineOut = null; this.airTime = 0; this.simSpeed = 1; this.refuel = null;
-    this.mission = null; this.destAp = null; this.destRw = null;
+    this.mission = null; this.destAp = null; this.destRw = null; this.snaps = [];
     // make sure the ground around the start is ready before the first frame
     world.tiles.prebuild({ pos: P.pos, f: P.f }, Math.min(30000, wx.vis + 2000));
     this.ctl.pitch = 0; this.ctl.roll = 0; this.ctl.assist = S.settings.assist;
