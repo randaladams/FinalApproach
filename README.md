@@ -43,10 +43,11 @@ A Fire TV game controller also works: A = Select, B = Back, X = gear, Y = camera
 ## What's in it
 
 - **One connected region** about 190 km across: all five airports, with the terrain blending between them (farmland, mountains, desert, the island coast and snowy fjords), plus three highways. Fly from any airport to any other.
-- **Missions:** nine story missions (passenger, medical, cargo, charter, sightseeing) with multi-stop routes, pickups and drop-offs, time limits, passenger comfort ratings and fuel stops. Ratings of 1 to 3 stars are saved.
+- **Missions:** eighteen story missions from easy (First Solo, Farm Fresh Eggs) to hard (training, passenger, medical, cargo, charter, sightseeing) with multi-stop routes, pickups and drop-offs, time limits, passenger comfort ratings and fuel stops. Ratings of 1 to 3 stars are saved.
 - **Fuel:** a full tank lasts about 36 minutes at cruise power. Stop on any airport's main runway after landing to refuel. Running dry stops the engine.
 - **Engine failures:** very rarely (long flights only) the engine quits. Glide at 65 kt to a runway, a highway or a flat field. Settings has a temporary Engine failure test switch to try it on purpose.
-- **Flight speed:** 1x/2x/4x in the pause menu for long legs (only high up and away from airports).
+- **Flight speed:** 1x/2x/4x in the pause menu for long legs. It runs when you are above 500 ft, more than 2.7 NM from your runway and no ground rises within 400 ft of your path in the next 40 s; after dropping to 1x it waits 6 s of clear flying before speeding up again.
+- **Landing help (assist on):** with the gear down below 500 ft, letting go of the stick holds your descent path, the plane flares by itself in the last few feet, lift is dumped on touchdown so it stays down, and the nose wheel straightens you out along the runway.
 - **Airports:** Greenfield Regional (farmland), Pine Ridge Valley (mountains), Coral Key (island), Red Mesa (high desert) and Glacier Point (snow and fjords). Each has a main runway and a backcountry strip.
 - **Weather:** clear, cloudy, gusty crosswind, rain, fog, snow and thunderstorms (with lightning). **Time of day:** day, sunset and night (lit runways).
 - **Starting points:** on the runway, on final approach, or in the air.

@@ -249,30 +249,33 @@
   };
   // flight speed (1x/2x/4x) only applies high up and away from airports
   // Flight speed 2x/4x only runs when it's safe to skip ahead:
-  // in the air, engine running, at least 1,000 ft above the ground below, at least 4.3 NM (8 km)
-  // from the runway you're heading to, and no ground rising to within 800 ft of you in the next minute of flight.
+  // in the air with the engine running, at least 500 ft above the ground below, at least 2.7 NM (5 km)
+  // from the runway you're heading to, and no ground rising to within 400 ft of your path in the next 40 s.
+  // Once it drops to 1x it waits until things have been clear for 6 seconds, so it doesn't flicker.
   Game.prototype.speedNow = function () {
     var P = this.plane, t = this.target, why = '';
     if (this.simSpeed <= 1) { this.speedWhy = ''; return 1; }
     if (this.mode !== 'flight' || P.onGround) why = 'on ground';
     else if (this.engineOut) why = 'engine out';
-    else if (P.agl < 300) why = 'too low';
-    else if (t && t.dist < 8000) why = 'near runway';
+    else if (P.agl < 150) why = 'too low';
+    else if (t && t.dist < 5000) why = 'near runway';
     else {
-      // look ahead along the flight path (every 400 m for the next 60 s), cached for a second
       if (!this.aheadT || this.time - this.aheadT > 1) {
         this.aheadT = this.time; this.aheadBlocked = false;
-        var vx = P.vel[0], vz = P.vel[2], gs = Math.hypot(vx, vz) || 1, n = Math.ceil(gs * 60 / 400);
+        var vx = P.vel[0], vz = P.vel[2], gs = Math.hypot(vx, vz) || 1, n = Math.ceil(gs * 40 / 400);
         for (var k = 1; k <= n; k++) {
           var d = k * 400, gx = P.pos[0] + vx / gs * d, gz = P.pos[2] + vz / gs * d;
-          var yAt = P.pos[1] + P.vel[1] * (d / gs);
-          if (this.world.groundAt(gx, gz) + 245 > yAt) { this.aheadBlocked = true; break; }
+          var yAt = P.pos[1] + Math.min(P.vel[1], 0) * (d / gs);
+          if (this.world.groundAt(gx, gz) + 120 > yAt) { this.aheadBlocked = true; break; }
         }
       }
       if (this.aheadBlocked) why = 'terrain ahead';
     }
-    this.speedWhy = why;
-    return why ? 1 : this.simSpeed;
+    var now = performance.now() / 1000;
+    if (why) { this.speedClearAt = now + 6; this.speedWhy = why; return 1; }
+    if (this.speedClearAt && now < this.speedClearAt) { this.speedWhy = 'resuming'; return 1; }
+    this.speedWhy = '';
+    return this.simSpeed;
   };
   Game.prototype.continueAfterStop = function () { // free flight: keep flying from where you stopped
     var f = this.flight; this.mode = 'flight'; f.reportShown = false; f.landing = null; f.rollout = null; this.keys = {};
@@ -356,6 +359,8 @@
       var bio = this.world.biomeAt(P.pos[0], P.pos[2]);
       if (bio === 'mountains' || bio === 'arctic') turb += 0.12;
       var env = { wind: V.scale(w.dir, ms), turb: P.onGround ? turb * 0.3 : turb, world: this.world };
+      // touchdown/rollout helper: the nose wheel lines up with the runway you're on (assist on)
+      if (this.ctl.assist && (P.onGround || P.agl < 3)) { var rA = this.world.runwayAt(P.pos[0], P.pos[2]); if (rA) env.rwAlign = { hdg: rA.rw.hdg, across: rA.across }; }
       this.windNow = { kt: (w.kt + gustK) * prof, from: w.from };
       this.env.wind = env.wind;
 

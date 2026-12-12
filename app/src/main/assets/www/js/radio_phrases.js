@@ -59,7 +59,7 @@ FA.RADIO_PHRASES = {
   crash: 'Are you okay? Emergency crews are on their way.',
   // missions, fuel and emergencies
   m_Passenger: 'Got a passenger aboard today? Keep it smooth for them.', m_Medical: 'Medical flight, you have priority. The airspace is all yours.',
-  m_Cargo: 'Cargo run today. Safe travels.', m_Charter: 'Hope your passengers brought their raincoats.', m_Sightseeing: 'Enjoy the sightseeing. The views are great today.',
+  m_Cargo: 'Cargo run today. Safe travels.', m_Charter: 'Hope your passengers brought their raincoats.', m_Sightseeing: 'Enjoy the sightseeing. The views are great today.', m_Training: 'First solo, huh? You will do great. We are all watching.',
   leg_1: 'Delivery confirmed. Nice work!', leg_2: 'All set here. You are good to go.', m_done: 'Mission accomplished! Great flying today.',
   m_kidney: 'The surgical team has it. You just saved a life.',
   fuel_1: 'Fuel truck is on the way. Sit tight.', fuel_2: 'Tanks are full. You are good to go.',

@@ -90,7 +90,8 @@
     acc = V.madd(acc, f, thrust);
     if (Vsp > 0.5) {
       var ld = V.norm(V.cross(r, vhat));
-      acc = V.madd(acc, ld, qd * cl);
+      var dump = this.onGround && this.throttle < 0.5 ? 0.55 : 1;
+      acc = V.madd(acc, ld, qd * cl * dump);
       acc = V.madd(acc, vhat, -qd * cd);
       acc = V.madd(acc, r, -vr * 0.5 * Math.min(Vsp / 20, 1));
     }
@@ -106,8 +107,19 @@
       if (e.pitch < 0) qT = -e.pitch * 10;
       if (e.pitch > 13 * D && qT > 0) qT = 0;
       // nose wheel keeps the plane straight unless you steer (only a slight weathervane with assist off)
-      if (Math.abs(ctl.roll) > 0.05 || !this.wasOnGround) this.hdgHold = null;
-      if (this.hdgHold === null && Math.abs(ctl.roll) <= 0.05) this.hdgHold = e.hdg;
+      if (Math.abs(ctl.roll) > 0.05 || !this.wasOnGround) { this.hdgHold = null; this.rwAligned = false; }
+      if (this.hdgHold === null && Math.abs(ctl.roll) <= 0.05) {
+        this.hdgHold = e.hdg;
+        // just touched down crabbed on a runway: straighten out along it instead of rolling off the side
+        var ra = env && env.rwAlign;
+        if (ra && !this.wasOnGround && gs > 12) {
+          var dA = FA.wrapAngle((ra.hdg - e.hdg) * D) / D, dB = FA.wrapAngle((ra.hdg + 180 - e.hdg) * D) / D;
+          var dd = Math.abs(dA) < Math.abs(dB) ? dA : dB;
+          if (Math.abs(dd) < 15) { this.hdgHold = (e.hdg + dd + 360) % 360; this.rwAligned = Math.abs(dA) < Math.abs(dB) ? 1 : -1; this.rwAlignHdg = this.hdgHold; }
+        }
+      }
+      // keep drifting back toward the centreline during the rollout (gentle, a few degrees at most)
+      if (this.rwAligned && env && env.rwAlign && gs > 2) this.hdgHold = (this.rwAlignHdg + FA.clamp(-env.rwAlign.across * this.rwAligned * 0.5, -4, 4) + 360) % 360;
       this.wasOnGround = true;
       var hErrG = this.hdgHold === null ? 0 : FA.wrapAngle((this.hdgHold - e.hdg) * D);
       yT = ctl.roll * 0.55 * FA.clamp(gs / 4, 0.25, 1) * (gs > 30 ? 0.5 : 1) + FA.clamp(hErrG * 3, -0.4, 0.4) + (ctl.assist ? 0 : beta * 0.15 * cc);
@@ -123,9 +135,19 @@
         // hands off: hold the trimmed airspeed (like a trimmed real plane); throttle then sets climb/descent
         var vsNow = this.stallSpeed();
         if (Math.abs(ctl.pitch) > 0.05 || this.vtrim === undefined) this.vtrim = FA.clamp(Vsp, vsNow * 1.25, 75);
-        var spd = Math.abs(ctl.pitch) > 0.05 ? 0 : FA.clamp((Vsp - this.vtrim) * 0.05 - pathRate * Vsp / G * 0.8, -0.45, 0.45);
+        // Landing mode (gear down, below 500 ft): letting go holds the descent path instead of the speed,
+        // so pulling the power back doesn't make the nose drop. In the last 25 ft it flares by itself.
+        var approach = this.gearPos > 0.9 && this.agl < 150 && !this.engineFailed;
+        var handsOff = Math.abs(ctl.pitch) <= 0.05;
+        var spd = !handsOff ? 0 : approach ? -pathRate * Vsp / G * 0.8 : FA.clamp((Vsp - this.vtrim) * 0.05 - pathRate * Vsp / G * 0.8, -0.45, 0.45);
         var auth = 1.0 + 2.0 * FA.clamp((Vsp - 35) / 35, 0, 1); // gentler at landing speeds, up to +3 g when fast
         var nz = base + spd + (ctl.pitch > 0 ? ctl.pitch * auth : ctl.pitch * 0.75 * auth);
+        var flareH = FA.clamp(-this.vel[1] * 2.2, 8, 25); // start sooner when coming down fast
+        if (approach && this.agl < flareH && this.vel[1] < 1 && this.throttle < 0.45) {
+          // automatic flare: aim for a gently shallower path the closer the wheels get to the ground
+          var gT = -Math.min(3, 0.9 + Math.max(this.agl, 0) * 0.25) * D + ctl.pitch * 2.5 * D;
+          nz = base + FA.clamp((gT - gamma) * 7 - pathRate * Vsp / G * 0.6, -0.45, 0.7);
+        }
         var Vs = Math.max(Vsp, 8);
         var aCmd = (nz * G / (KL * rho * Vs * Vs) - CL0 - flapCL) / CLA;
         aCmd = FA.clamp(aCmd, -10 * D, ctl.pitch > 0.6 ? as + 4 * D : as - 1.5 * D);

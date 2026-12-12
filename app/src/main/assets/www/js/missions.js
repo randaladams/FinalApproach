@@ -78,6 +78,74 @@ FA.MISSIONS = [
       { ap: 4, task: 'Visit Glacier Point', done: 'Brr! She bought a sweater.' },
       { ap: 0, task: 'Bring her home to Greenfield', done: 'What a trip. She says it will be her best article yet.' }
     ]
+  },
+  {
+    id: 'firstsolo', title: 'First Solo', type: 'Training', icon: 'star', difficulty: 1,
+    brief: 'Your instructor is stepping out. Take off from Greenfield, fly a lap around the farms, and land back on the main runway. Calm skies, no rush.',
+    start: { ap: 0, runway: 0 }, wx: 0, tm: 0, fuel: 0.8,
+    legs: [{ ap: 0, runway: 0, task: 'Fly a lap and land back at Greenfield', done: 'Your instructor is grinning ear to ear. Welcome to the club.' }]
+  },
+  {
+    id: 'eggs', title: 'Farm Fresh Eggs', type: 'Cargo', icon: 'sun', difficulty: 1,
+    brief: 'The diner at Greenfield ran out of eggs. Hop over to Miller Farm Strip, pick up two crates, and bring them back. Easy on the landings.',
+    start: { ap: 0, runway: 0 }, wx: 0, tm: 0, fuel: 0.8, comfort: true,
+    legs: [
+      { ap: 0, runway: 1, task: 'Pick up the eggs at Miller Farm Strip', done: 'Two crates of eggs, strapped in with lots of padding.' },
+      { ap: 0, runway: 0, task: 'Bring the eggs back to Greenfield', done: 'Breakfast is served. Not a single cracked egg.' }
+    ]
+  },
+  {
+    id: 'cocoa', title: 'Hot Cocoa Run', type: 'Cargo', icon: 'snow', difficulty: 2,
+    brief: 'The ski patrol at Ice Field Strip is out of hot cocoa, and morale is dropping fast. Fly a load up from Glacier Point and come back.',
+    start: { ap: 4, runway: 0 }, wx: 0, tm: 0, fuel: 0.85,
+    legs: [
+      { ap: 4, runway: 1, task: 'Deliver the cocoa to Ice Field Strip', done: 'The ski patrol cheers. Marshmallows for everyone.' },
+      { ap: 4, runway: 0, task: 'Return to Glacier Point', done: 'Home again, smelling faintly of chocolate.' }
+    ]
+  },
+  {
+    id: 'honeymoon', title: 'Honeymoon Hop', type: 'Passenger', icon: 'sun', difficulty: 2,
+    brief: 'Newlyweds want to watch the sunset from the air on the way to Coral Key. Keep it smooth and romantic. No steep turns.',
+    start: { ap: 0, runway: 0 }, wx: 0, tm: 1, fuel: 1, comfort: true,
+    legs: [{ ap: 2, task: 'Fly the newlyweds to Coral Key', done: 'They say it was the best sunset of their lives.' }]
+  },
+  {
+    id: 'vet', title: 'Flying Vet', type: 'Medical', icon: 'tree', difficulty: 2,
+    brief: 'A prize cow at Cedar Creek is having trouble calving. Fly Dr. Ruiz the vet out from Pine Ridge, then bring her home.',
+    start: { ap: 1, runway: 0 }, wx: 1, tm: 0, fuel: 0.85,
+    legs: [
+      { ap: 1, runway: 1, task: 'Fly the vet to Cedar Creek Strip', done: 'Twins! Mother and calves are doing great.' },
+      { ap: 1, runway: 0, task: 'Bring Dr. Ruiz home to Pine Ridge', done: 'She is already asleep in the back seat.' }
+    ]
+  },
+  {
+    id: 'band', title: 'Band on Tour', type: 'Charter', icon: 'wind', difficulty: 3,
+    brief: 'A country band has a show tonight at Red Mesa, and the guitars are in the back. Gusty winds today. Keep it smooth so nobody loses their hat.',
+    start: { ap: 0, runway: 0 }, wx: 2, tm: 0, fuel: 1, comfort: true,
+    legs: [{ ap: 3, task: 'Fly the band to Red Mesa', done: 'They are dedicating a song to their pilot tonight.' }]
+  },
+  {
+    id: 'parts', title: 'Spare Parts', type: 'Cargo', icon: 'drop', difficulty: 3, timeLimit: 45 * 60,
+    failText: 'Out of time. The tractor plant had to stop the line for the day.',
+    brief: 'The tractor plant at Greenfield is down until a spare part arrives from Glacier Point. It is raining, and every minute counts. You have 45 minutes.',
+    start: { ap: 4, runway: 0 }, wx: 3, tm: 0, fuel: 1,
+    legs: [{ ap: 0, task: 'Rush the part to Greenfield', done: 'The plant roars back to life. The foreman owes you lunch.' }]
+  },
+  {
+    id: 'peasoup', title: 'Pea Soup Doctor', type: 'Medical', icon: 'fog', difficulty: 4, timeLimit: 50 * 60,
+    failText: 'Out of time. The patient was driven to the city hospital instead.',
+    brief: 'A heart specialist is needed at Greenfield right away. Fog has rolled in, so trust your instruments and the glide path. You have 50 minutes.',
+    start: { ap: 2, runway: 0 }, wx: 4, tm: 0, fuel: 1,
+    legs: [{ ap: 0, task: 'Fly the doctor to Greenfield through the fog', done: 'The doctor runs for the ambulance. Fantastic flying in that soup.' }]
+  },
+  {
+    id: 'coastpeaks', title: 'Coast to Peaks', type: 'Cargo', icon: 'moon', difficulty: 5,
+    brief: 'Fresh fish from Coral Key for a fancy restaurant in Pine Ridge, delivered overnight. A long dark haul with a fuel stop at Greenfield. Mountains at the end.',
+    start: { ap: 2, runway: 0 }, wx: 1, tm: 2, fuel: 0.75,
+    legs: [
+      { ap: 0, task: 'Refuel at Greenfield', done: 'Fuel truck on the way. The fish are still on ice.' },
+      { ap: 1, task: 'Deliver the fish to Pine Ridge', done: 'The chef is thrilled. Tonight\'s special is on you.' }
+    ]
   }
 ];
 
@@ -117,7 +185,7 @@ FA.MISSIONS = [
       M.comfort = Math.max(0, M.comfort);
     }
     var left = this.missionTimeLeft();
-    if (left !== null && left <= 0) this.missionFail('Out of time. ' + (M.def.id === 'kidney' ? 'The hospital had to find another donor.' : 'The patient was flown out by helicopter instead.'));
+    if (left !== null && left <= 0) this.missionFail(M.def.failText || ('Out of time. ' + (M.def.id === 'kidney' ? 'The hospital had to find another donor.' : 'The patient was flown out by helicopter instead.')));
   };
 
   // the plane came to a stop after a landing
