@@ -86,7 +86,7 @@ FA.pitchUpKey = function () { return FA.Save.data.settings.pitchMode === 'pilot'
       [104, 'Up / Down: Pitch', pilot ? 'Up = nose down, Down = nose up' : 'Up = nose up, Down = nose down'],
       [176, 'Left / Right: Bank and turn', 'Bank stays when you let go · nose wheel on ground'],
       [248, 'Select: Flaps / Brakes', 'Air: tap for flaps. Ground: tap for brakes', true],
-      [312, 'Menu: Camera', 'Chase, cockpit, tower'],
+      [312, 'Menu: Camera · hold: Map', 'Tap: chase, cockpit, tower · hold: nearest places'],
       [380, 'Back: Pause', 'Opens the pause menu'],
       [448, 'Rewind / Fast-forward: Throttle', 'Hold to decrease / increase power'],
       [514, 'Play/Pause: Landing gear', 'Up after takeoff, down before landing']
@@ -101,7 +101,7 @@ FA.pitchUpKey = function () { return FA.Save.data.settings.pitchMode === 'pilot'
     this.root = root; this.game = game; this.A = audio;
     this.screens = {}; this.cur = null;
     this.setup = { ap: 0, wx: 0, tm: 0, start: 0, runway: 0 };
-    var names = ['main', 'setup', 'achievements', 'settings', 'howto', 'pause', 'report', 'crash', 'loading', 'missions', 'mresult', 'confirm'];
+    var names = ['main', 'setup', 'achievements', 'settings', 'howto', 'pause', 'report', 'crash', 'loading', 'missions', 'mresult', 'confirm', 'map'];
     for (var i = 0; i < names.length; i++) {
       var el = document.createElement('div'); el.className = 'screen'; el.id = 's-' + names[i]; root.appendChild(el);
       this.screens[names[i]] = { el: el, items: [], index: 0 };
@@ -151,6 +151,7 @@ FA.pitchUpKey = function () { return FA.Save.data.settings.pitchMode === 'pilot'
         }
       }
       if (it.onFocus) it.onFocus();
+      if (s.onFocus) s.onFocus();
     },
     key: function (name) {
       var s = this.screens[this.cur]; if (!s) return;
@@ -429,6 +430,7 @@ FA.pitchUpKey = function () { return FA.Save.data.settings.pitchMode === 'pilot'
       var box = s.el.querySelector('#pm'), o = g.opts;
       var items = [
         ['Resume', function () { self.resume(); }],
+        ['Map · nearest places to land', function () { self.show('map'); }],
         ['Flight speed: ' + (g.simSpeed || 1) + 'x', function () { g.simSpeed = { 1: 2, 2: 4, 4: 1 }[g.simSpeed || 1]; this.el.textContent = 'Flight speed: ' + g.simSpeed + 'x' + (g.simSpeed > 1 ? ' (high up, away from airports)' : ''); }],
         g.mission && !g.mission.done ? ['Restart mission', function () { self.launchMission(g.mission.def); }] : ['Restart flight', function () { self.launch(o); }],
         g.mission && !g.mission.done ? null : ['Jump to final approach', function () { var t = g.target; self.launch({ ap: t ? t.rw.airport.idx : o.ap, wx: o.wx, tm: o.tm, start: 'final', runway: t ? t.rw.idx : o.runway, end: t ? t.end : undefined }); }],
@@ -446,6 +448,44 @@ FA.pitchUpKey = function () { return FA.Save.data.settings.pitchMode === 'pilot'
       s.index = 0;
       s.back = function () { self.resume(); };
     },
+    // ------------------------------------------------------------------ map
+    build_map: function (s) {
+      var self = this, g = this.game, zoom = this.mapZoom || 0;
+      s.el.className = 'screen on'; s.el.style.background = 'rgba(4,10,20,0.88)';
+      s.el.innerHTML = '<canvas id="mapc" width="820" height="640" style="position:absolute;left:30px;top:40px;width:820px;height:640px;border-radius:14px"></canvas>' +
+        '<div style="position:absolute;left:880px;top:40px;width:370px;display:flex;flex-direction:column;gap:8px">' +
+        '<span class="kicker mono">' + (zoom === 0 ? 'MAP · NEARBY' : 'MAP · WHOLE REGION') + '</span>' +
+        '<div style="font-size:15px;color:#9AACC4;margin-bottom:6px">Nearest places to put down. <span style="color:' + (g.engineOut ? '#FF6B5E' : '#FFB547') + '">Dashed circle: how far you can glide with the engine off.</span></div>' +
+        '<div id="mpl" style="display:flex;flex-direction:column;gap:8px"></div></div>' +
+        '<div style="position:absolute;left:880px;bottom:28px;width:370px;font-size:14px;line-height:1.5;color:#9AACC4">Up / Down: choose · Select: guide me there<br>Left / Right: nearby or whole region · Menu or Back: close</div>';
+      var list = s.el.querySelector('#mpl'), pl = FA.Map.places(g).slice(0, 6), items = [];
+      pl.forEach(function (p) {
+        var b = document.createElement('div'); b.className = 'btn'; b.style.cssText = 'height:auto;padding:10px 16px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left';
+        var nm = (p.d / 1852), on = g.divert && g.divert.rw === p.rw;
+        b.innerHTML = '<span style="font-size:18px;font-weight:700">' + esc(p.name) + (on ? ' <span style="color:#5CD6F0">· guiding</span>' : '') + '</span>' +
+          '<span style="font-size:14px;color:#B4C3D6">' + esc(p.kind) + ' · ' + (nm < 10 ? nm.toFixed(1) : Math.round(nm)) + ' NM · heading ' + ('00' + Math.round(p.brg) % 360).slice(-3) + '°' +
+          (g.plane.onGround ? '' : p.glide ? ' · <span style="color:#7BE495">glide OK</span>' : ' · <span style="color:#FF8A7E">too far to glide</span>') + '</span>';
+        list.appendChild(b);
+        items.push({ el: b, place: p, select: function () { g.setDivert(p); self.closeMap(); } });
+      });
+      if (g.divert) {
+        var c = document.createElement('div'); c.className = 'btn'; c.style.height = '48px'; c.textContent = 'Stop guiding (back to normal target)'; list.appendChild(c);
+        items.push({ el: c, select: function () { g.setDivert(null); self.closeMap(); } });
+      }
+      s.items = items; s.nav = 'list'; s.index = 0;
+      s.back = function () { self.closeMap(); };
+      s.onKey = function (name) {
+        if (name === 'MENU') { self.A.click(); self.closeMap(); return true; }
+        if (name === 'LEFT' || name === 'RIGHT') { self.A.move(); self.mapZoom = zoom === 0 ? 1 : 0; var keep = s.index; self.show('map'); self.focus(self.screens.map, keep); return true; }
+        return false;
+      };
+      var cv = s.el.querySelector('#mapc'), x = cv.getContext('2d');
+      function draw() { var it = s.items[s.index]; FA.Map.draw(x, g, 0, 0, 820, 640, zoom, it && it.place); }
+      s.onFocus = draw;
+      this.focus(s, 0);
+      draw();
+    },
+    closeMap: function () { this.resume(); },
     resume: function () { this.hide(); this.game.mode = 'flight'; this.game.keys = {}; this.game.selectDown = null; },
     quit: function () { this.game.active = false; this.game.mode = 'menu'; this.A.silence(); this.show('main'); },
 

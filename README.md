@@ -34,7 +34,7 @@ New builds install over the old one, and your achievements are kept.
 | Fast-forward / Rewind (hold) | Throttle up / down |
 | Select | In the air: tap to cycle flaps (Up, 1, Full). On the ground: tap to step the brakes Light, Medium, Hard, Off (hold to change flaps). Adding power releases the brakes. |
 | Play/Pause | Landing gear up / down |
-| Menu (three lines) | Camera: chase, cockpit, tower / fly-by |
+| Menu (three lines) | Tap: camera (chase, cockpit, tower / fly-by). Hold half a second: map with the nearest places to land, your engine-off glide range, and "guide me there". |
 | Back | Pause menu |
 
 In menus: the D-pad moves, Left/Right changes a value, Select confirms and Back goes back.

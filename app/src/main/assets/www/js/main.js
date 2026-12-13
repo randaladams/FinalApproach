@@ -55,6 +55,9 @@
     if (G.active && G.mode === 'flight' && !U.visible()) { G.mode = 'paused'; A.silence(); if (FA.radio) FA.radio.silence(); U.show('pause'); }
   }
   window.FA_pause = pause;
+  window.FA_map = function () {
+    if (G.active && G.mode === 'flight' && !U.visible()) { G.mode = 'paused'; G.keys = {}; A.silence(); if (FA.radio) FA.radio.silence(); U.show('map'); }
+  };
   function handleKey(name, down) {
     A.init();
     if (U.visible()) {
@@ -98,6 +101,7 @@
       if (!G.active) { if (hudWasOn) { H.clear(); hudWasOn = false; } if (FA.radio) { if (FA.radio.f) { FA.radio.silence(); FA.radio.f = null; } FA.radio.menuTick(); } return; }
       var running = G.mode !== 'paused';
       if (running) { var sp = G.speedNow(); G.update(dt * sp); }
+      if (running && FA.Map && G.mode === 'flight') FA.Map.work(G, 2); // map terrain, painted a little each frame
       if (FA.radio && running) FA.radio.update(G, dt);
       var cam = G.camera(running ? dt : 0);
       R.render(cam, G.scene(cam), G.env, running ? dt : 0);

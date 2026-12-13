@@ -119,7 +119,7 @@
     }
     P.fuel = o.fuel !== undefined ? o.fuel : 1;
     this.engineOut = null; this.airTime = 0; this.simSpeed = 1; this.refuel = null;
-    this.mission = null; this.destAp = null; this.destRw = null; this.snaps = [];
+    this.mission = null; this.destAp = null; this.destRw = null; this.snaps = []; this.divert = null;
     // make sure the ground around the start is ready before the first frame
     world.tiles.prebuild({ pos: P.pos, f: P.f }, Math.min(30000, wx.vis + 2000));
     this.ctl.pitch = 0; this.ctl.roll = 0; this.ctl.assist = S.settings.assist;
@@ -317,6 +317,8 @@
         }
         this.selectDown = null;
       }
+      if (name === 'MENU' && this.menuAt && !this.menuLong) { this.camMode = (this.camMode + 1) % 3; this.camSmooth = null; this.towerPt = null; this.A.click(); }
+      if (name === 'MENU') this.menuAt = 0;
       return;
     }
     switch (name) {
@@ -324,7 +326,12 @@
       case 'PLAYPAUSE':
         if (P.onGround) { this.say('Gear', 'The gear stays down on the ground.', 2); break; }
         P.gearDown = !P.gearDown; this.A.motor(); break;
-      case 'MENU': this.camMode = (this.camMode + 1) % 3; this.camSmooth = null; this.towerPt = null; this.A.click(); break;
+      case 'MENU': {
+        // tap: change the view (on release). Hold half a second: open the map.
+        var self = this, at = this.menuAt = performance.now(); this.menuLong = false;
+        setTimeout(function () { if (self.keys.MENU && self.menuAt === at && self.mode === 'flight' && self.active) { self.menuLong = true; if (window.FA_map) FA_map(); } }, 500);
+        break;
+      }
       case 'FASTFWD': P.throttle = Math.min(1, P.throttle + 0.05); if (P.brakeLevel) { P.brakeLevel = 0; this.say('Brakes released', 'Adding power releases the brakes.', 2); } break;
       case 'REWIND': P.throttle = Math.max(0, P.throttle - 0.05); break;
     }
@@ -590,7 +597,7 @@
           f.landing.earned = f.earned || [];
           f.landing.stopRw = onRw ? onRw.rw : null;
           f.canRefuel = true; // only after landing somewhere, not at the start of a flight
-          f.reportShown = true;
+          f.reportShown = true; this.divert = null; // landed somewhere: map guidance is done
           if (this.mission) this.missionStop(f.landing);
           else { this.mode = 'report'; if (this.onReport) this.onReport(f.landing); }
         }
@@ -603,9 +610,22 @@
   };
 
   // ------------------------------------------------------------------ target runway + approach info
+  // chosen on the map: guide to this runway, strip or stretch of highway until you land somewhere
+  Game.prototype.setDivert = function (p) {
+    if (!p) { this.divert = null; this.say('Guidance', 'Back to your normal target.', 3); return; }
+    var rw = p.rw;
+    if (rw.road) { // highways are long: aim for the stretch nearest you, as a 1,600 m piece
+      var l = this.world.local(rw, p.x, p.z);
+      rw = { name: rw.name, x: p.x, z: p.z, hdg: rw.hdg, len: 1600, wid: rw.wid, surface: 'road', road: true, main: false, dir: rw.dir, right: rw.right, ident: rw.ident,
+        elev: this.world.roadElev(rw, l.along), airport: null, idx: rw.idx };
+    }
+    this.divert = { rw: rw, name: p.name };
+    this.say('Guiding you to ' + p.name, 'Follow the arrow at the top left. ' + (p.kind === 'Highway' ? 'Land along the road.' : ''), 5);
+  };
+
   Game.prototype.updateTarget = function () {
     var P = this.plane, W = this.world, best = null, fh = V.norm([P.f[0], 0, P.f[2]]), self = this;
-    W.runways.forEach(function (rw) {
+    (this.divert ? [this.divert.rw] : W.runways).forEach(function (rw) {
       for (var end = 0; end < 2; end++) {
         var s = end === 0 ? 1 : -1, th = W.toWorld(rw, s * (-rw.len / 2), 0);
         var dx = th[0] - P.pos[0], dz = th[1] - P.pos[2], d = Math.sqrt(dx * dx + dz * dz);
@@ -614,7 +634,7 @@
         if (!best || score < best.score) best = { rw: rw, end: end, score: score, dist: d, th: th };
       }
     });
-    if (P.onGround) { var r = W.runwayAt(P.pos[0], P.pos[2]); if (r && !r.rw.road && !(this.destAp && r.rw.airport !== this.destAp)) { var al = fh[0] * r.rw.dir[0] + fh[2] * r.rw.dir[1]; best.rw = r.rw; best.end = al >= 0 ? 0 : 1; } }
+    if (P.onGround) { var r = W.runwayAt(P.pos[0], P.pos[2]); if (r && !r.rw.road && !this.divert && !(this.destAp && r.rw.airport !== this.destAp)) { var al = fh[0] * r.rw.dir[0] + fh[2] * r.rw.dir[1]; best.rw = r.rw; best.end = al >= 0 ? 0 : 1; } }
     var rw = best.rw, end = best.end, s = end === 0 ? 1 : -1, aim = rw.surface === 'asphalt' ? 300 : Math.min(120, rw.len * 0.2);
     var th = W.toWorld(rw, s * (-rw.len / 2), 0), l = W.local(rw, P.pos[0], P.pos[2]);
     var distAim = -(s * l.along - (-rw.len / 2 + aim)), lateral = s * l.across;

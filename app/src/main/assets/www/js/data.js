@@ -135,6 +135,7 @@ FA.version = function () {
 };
 FA.buildOf = function (v) { var m = /\.(\d+)$/.exec(v || ''); return m ? +m[1] : 0; };
 FA.CHANGES = [
+  { build: 20, items: ['Map: hold the Menu button (or Map in the pause menu)', 'Nearest airports, strips and highways, with glide range', 'Pick a place on the map and the arrow guides you there'] },
   { build: 19, items: ['Go back 2 minutes after any crash, not just on missions'] },
   { build: 18, items: ['Smoother turns: the bank stays when you let go', 'Turns hold your altitude; easy 2-minute turns', 'No takeoff radio calls after going back 2 minutes'] },
   { build: 17, items: ['Go back 2 minutes after a crash on a mission (1 star max)', 'Flight speed only stops for ground within 2 NM', 'Every mission starts with a full tank', 'Louder thunder', 'Confirm before quitting or exiting', 'Version number and this list'] },
