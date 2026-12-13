@@ -177,20 +177,27 @@
       pT = ctl.roll * 1.7 * cc;
       // assist: Left/Right set a bank angle that stays when you let go, so a turn keeps going on its own.
       // It pauses at the bank for a standard 2-minute turn (3 degrees a second) and at wings level.
-      if (ctl.assist && !this.stalled && Math.abs(e.pitch) < 45 * D && Math.abs(e.bank) < 1.3) {
+      if (ctl.assist && Math.abs(e.pitch) < 45 * D && Math.abs(e.bank) < 1.3) {
         if (this.bankCmd === undefined || this.bankCmd === null) this.bankCmd = 0;
         var std = FA.clamp(Math.atan(3 * D * Vsp / G) * 1.25, 10 * D, 30 * D);
         this.stdBank = std;
+        var self = this;
+        // move the held bank by d, pausing once at wings level and once at the 2-minute-turn bank per press
+        var nudge = function (d, dir) {
+          var prev = self.bankCmd, nb = prev + d;
+          if (prev !== 0 && prev * nb <= 0 && !self.zeroPassed) { nb = 0; self.bankPause = 0.6; self.zeroPassed = true; } // pause at wings level, then carry on if still held
+          else if (!self.stdPassed && Math.abs(prev) < std && Math.abs(nb) >= std && prev * dir >= 0) { nb = Math.sign(nb) * std; self.bankPause = 0.7; self.stdPassed = true; } // 2-minute turn
+          self.bankCmd = FA.clamp(nb, -45 * D, 45 * D); // 45 degrees max with assist (a steep turn)
+        };
+        var rk = ctl.rollKey || 0;
+        if (rk && !this.rollKeyPrev && (this.rollIdle || 1) > 0.12) nudge(rk * 4 * D, rk);           // each tap counts: 4 degrees right away
+        this.rollIdle = rk ? 0 : (this.rollIdle || 0) + dt; this.rollKeyPrev = rk;
         if (Math.abs(ctl.roll) > 0.05) {
-          var prev = this.bankCmd, nb = prev + ctl.roll * 24 * D * dt;
-          if (this.bankPause > 0) { this.bankPause -= dt; nb = prev; }
-          else if (this.bankStop) nb = prev;                                                    // stopped at level: let go first
-          else if (prev !== 0 && prev * nb <= 0) { nb = 0; this.bankStop = true; }               // rolled back to wings level
-          else if (Math.abs(prev) < std && Math.abs(nb) >= std && prev * ctl.roll >= 0) { nb = Math.sign(nb) * std; this.bankPause = 0.7; } // 2-minute turn
-          this.bankCmd = FA.clamp(nb, -45 * D, 45 * D); // 45 degrees max with assist (a steep turn)
+          if (this.bankPause > 0) this.bankPause -= dt;
+          else nudge(ctl.roll * 24 * D * dt, Math.sign(ctl.roll));
         } else {
-          this.bankStop = false; this.bankPause = 0;
-          if (Math.abs(this.bankCmd) < 2 * D) this.bankCmd = 0;
+          this.bankPause = 0; this.stdPassed = false; this.zeroPassed = false;
+          if (Math.abs(this.bankCmd) < 1 * D) this.bankCmd = 0;
         }
         if (this.bankCmd !== 0 || Math.abs(ctl.roll) > 0.05) pT = FA.clamp((this.bankCmd - e.bank) * 2.0, -0.9, 0.9);
       } else this.bankCmd = 0;

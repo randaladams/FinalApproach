@@ -135,6 +135,7 @@ FA.version = function () {
 };
 FA.buildOf = function (v) { var m = /\.(\d+)$/.exec(v || ''); return m ? +m[1] : 0; };
 FA.CHANGES = [
+  { build: 21, items: ['Fixed: turns stuck near 10° when flying slow or low', 'Each tap of Left / Right now banks 4° right away', 'Holding the other way levels out, then keeps turning'] },
   { build: 20, items: ['Map: hold the Menu button (or Map in the pause menu)', 'Nearest airports, strips and highways, with glide range', 'Pick a place on the map and the arrow guides you there'] },
   { build: 19, items: ['Go back 2 minutes after any crash, not just on missions'] },
   { build: 18, items: ['Smoother turns: the bank stays when you let go', 'Turns hold your altitude; easy 2-minute turns', 'No takeoff radio calls after going back 2 minutes'] },

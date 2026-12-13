@@ -351,6 +351,7 @@
       var tr = (K.RIGHT ? 1 : 0) - (K.LEFT ? 1 : 0);
       this.ctl.pitch += FA.clamp(tp - this.ctl.pitch, -dt * (tp === 0 ? 5 : 2.2), dt * (tp === 0 ? 5 : 2.2));
       this.ctl.roll += FA.clamp(tr - this.ctl.roll, -dt * 5, dt * 5);
+      this.ctl.rollKey = tr;
       this.ctl.assist = S.settings.assist;
       if (K.FASTFWD) P.throttle = Math.min(1, P.throttle + dt * 0.45);
       this.engineCheck(dt);
