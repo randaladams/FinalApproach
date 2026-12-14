@@ -86,7 +86,7 @@ FA.pitchUpKey = function () { return FA.Save.data.settings.pitchMode === 'pilot'
       [104, 'Up / Down: Pitch', pilot ? 'Up = nose down, Down = nose up' : 'Up = nose up, Down = nose down'],
       [176, 'Left / Right: Bank and turn', 'Bank stays when you let go · nose wheel on ground'],
       [248, 'Select: Flaps / Brakes', 'Air: tap for flaps. Ground: tap for brakes', true],
-      [312, 'Menu: Camera · hold: Map', 'Tap: chase, cockpit, tower · hold: nearest places'],
+      [312, 'Menu: Camera · hold: Map', 'Tap: chase, cockpit, look left, look right, tower'],
       [380, 'Back: Pause', 'Opens the pause menu'],
       [448, 'Rewind / Fast-forward: Throttle', 'Hold to decrease / increase power'],
       [514, 'Play/Pause: Landing gear', 'Up after takeoff, down before landing']
@@ -569,6 +569,7 @@ FA.pitchUpKey = function () { return FA.Save.data.settings.pitchMode === 'pilot'
           md.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center"><span class="kicker mono">' + m.type.toUpperCase() + '</span><span style="display:flex;gap:5px;align-items:center;font-size:12px;color:#9AACC4">DIFFICULTY ' + pips + '</span></div>' +
             '<div style="font-size:32px;font-weight:700">' + esc(m.title) + '</div>' +
             '<div style="font-size:17px;line-height:1.5;color:#C3CFDE">' + esc(m.brief) + '</div>' +
+            (m.challenge ? '<div style="font-size:15px;line-height:1.45;color:#E8EEF6;border-left:3px solid #FFB547;padding-left:12px"><b style="color:#FFB547">THE CHALLENGE</b><br>' + esc(m.challenge) + '</div>' : '') +
             '<div style="font-size:15px;line-height:1.7;color:#E8EEF6"><b style="color:#9BE7F7">ROUTE</b><br>' + route.map(esc).join(' &#8594; ') + '</div>' +
             '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px">' +
             '<div class="stat"><span class="k">WEATHER</span><span class="v" style="font-size:17px">' + FA.WEATHER[m.wx].name + ', ' + FA.TIMES[m.tm].name.toLowerCase() + '</span></div>' +

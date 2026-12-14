@@ -11,7 +11,7 @@
     this.plane = new FA.Aircraft();
     this.keys = {};
     this.ctl = { pitch: 0, roll: 0, assist: true };
-    this.camMode = 0; // 0 chase, 1 cockpit, 2 tower
+    this.camMode = 0; // 0 chase, 1 cockpit, 2 tower, 3 look left, 4 look right (Menu cycles: chase, cockpit, left, right, tower)
     this.toasts = [];
     this.messages = [];
     this.active = false;
@@ -317,7 +317,7 @@
         }
         this.selectDown = null;
       }
-      if (name === 'MENU' && this.menuAt && !this.menuLong) { this.camMode = (this.camMode + 1) % 3; this.camSmooth = null; this.towerPt = null; this.A.click(); }
+      if (name === 'MENU' && this.menuAt && !this.menuLong) { var CYC = [0, 1, 3, 4, 2]; this.camMode = CYC[(CYC.indexOf(this.camMode) + 1) % CYC.length]; this.camSmooth = null; this.towerPt = null; this.A.click(); }
       if (name === 'MENU') this.menuAt = 0;
       return;
     }
@@ -659,6 +659,14 @@
       var f = V.norm(V.sub(V.scale(P.f, c5), V.scale(P.u, s5))), u = V.norm(V.add(V.scale(P.u, c5), V.scale(P.f, s5)));
       var eye = V.add(V.add(V.add(P.pos, V.scale(P.u, 0.78)), V.scale(P.f, 1.3)), V.scale(P.r, -0.3));
       cam = { pos: eye, r: P.r, u: u, f: f, fov: 62 * D, near: 0.35 };
+    } else if (this.camMode === 3 || this.camMode === 4) {
+      // looking out the side window over the wing, a little downward
+      var sd = this.camMode === 4 ? 1 : -1, dn = 14 * D;
+      var side = V.scale(P.r, sd);
+      var lf = V.norm(V.sub(V.add(V.scale(side, Math.cos(dn)), V.scale(P.f, 0.55)), V.scale(P.u, Math.sin(dn))));
+      var eyeS = V.add(V.add(V.add(P.pos, V.scale(P.u, 0.75)), V.scale(P.f, 0.8)), V.scale(P.r, sd * 0.72));
+      var lr = V.norm(V.cross(lf, P.u)), lu = V.cross(lr, lf);
+      cam = { pos: eyeS, r: lr, u: lu, f: lf, fov: 68 * D, near: 0.25 };
     } else if (this.camMode === 0) {
       var vh = V.len([P.vel[0], 0, P.vel[2]]) > 8 ? V.norm([P.vel[0], 0, P.vel[2]]) : V.norm([P.f[0], 0, P.f[2]]);
       var back = V.norm(V.add(V.scale(vh, 0.6), V.scale(P.f, 0.4)));

@@ -221,7 +221,7 @@
     text(x, gp > 0.99 ? 'DOWN' : (gp < 0.01 ? 'UP' : 'MOVING'), cx + 140, Y + 84, '600 14px ' + MONO, gcol);
     var bl = P.brakeLevel || 0;
     var status = bl ? 'BRAKES ' + ['', 'LIGHT', 'MEDIUM', 'HARD'][bl] + ' · Select for more'
-      : (P.onGround ? 'Select = brakes · ' : '') + ['Chase', 'Cockpit', 'Tower'][g.camMode] + ' view · Menu to change · hold for map';
+      : (P.onGround ? 'Select = brakes · ' : '') + ['Chase view', 'Cockpit view', 'Tower view', 'Looking left', 'Looking right'][g.camMode] + ' · Menu to change · hold for map';
     text(x, status, cx, Y + 122, (bl ? '700' : '500') + ' 14px ' + SANS, bl ? AM : '#B4C3D6');
   };
 

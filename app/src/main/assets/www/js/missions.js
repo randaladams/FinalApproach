@@ -6,12 +6,14 @@
 FA.MISSIONS = [
   {
     id: 'commuter', title: 'Morning Commuter', type: 'Passenger', icon: 'plane', difficulty: 1,
+    challenge: 'Your first trip between airports: 29 NM from flat farmland into Pine Ridge\'s mountain valley. Climb well above the ridges before you leave, start down early, and keep turns gentle because passengers rate comfort.',
     brief: 'Dr. Maya Patel is running late for a conference at Pine Ridge Valley. Get her there on time, and keep it smooth: she is a nervous flyer.',
     start: { ap: 0, runway: 0 }, wx: 0, tm: 0, fuel: 1, comfort: true,
     legs: [{ ap: 1, task: 'Fly Dr. Patel to Pine Ridge', done: 'Dr. Patel thanks you and hurries off to her conference.' }]
   },
   {
     id: 'kidney', title: 'Organ Express', type: 'Medical', icon: 'target', difficulty: 3, timeLimit: 70 * 60,
+    challenge: 'A race against a 70-minute clock over 81 NM. The second leg is 48 NM over water and mountains to Glacier Point, so top up at Coral Key while you\'re there. Use 2x or 4x on the long stretches.',
     brief: 'A donor kidney is waiting at Coral Key. A patient at Glacier Point hospital needs it within 70 minutes. Pick it up, refuel at Coral Key, and race north. Every minute counts.',
     start: { ap: 0, runway: 0 }, wx: 1, tm: 0, fuel: 1,
     legs: [
@@ -21,6 +23,7 @@ FA.MISSIONS = [
   },
   {
     id: 'mailrun', title: 'Island Mail Run', type: 'Cargo', icon: 'land', difficulty: 2,
+    challenge: 'Gusty winds, and Pelican Cay Strip is the smallest in the game: 480 m long, 18 m wide, surrounded by water. Come in slow with full flaps, touch down right at the start and brake hard.',
     brief: 'The weekly mail for Pelican Cay is late, and the islanders are waiting. Hop over to the grass strip, drop the sacks, and come back to Coral Key. Breezy today.',
     start: { ap: 2, runway: 0 }, wx: 2, tm: 0, fuel: 1,
     legs: [
@@ -30,6 +33,7 @@ FA.MISSIONS = [
   },
   {
     id: 'supplies', title: 'Desert Supply Drop', type: 'Cargo', icon: 'drop', difficulty: 2,
+    challenge: 'Low sunset light makes the desert hard to read, with mesas rising all around. Coyote Wash Strip is a 600 m grass strip in the open desert, so find it on the map before you get close.',
     brief: 'The survey team camped at Coyote Wash is running low on water. Fly out with supplies at sunset and get back to Red Mesa before dark.',
     start: { ap: 3, runway: 0 }, wx: 0, tm: 1, fuel: 1,
     legs: [
@@ -39,12 +43,14 @@ FA.MISSIONS = [
   },
   {
     id: 'storm', title: 'Storm Runners', type: 'Charter', icon: 'bolt', difficulty: 4,
+    challenge: 'A thunderstorm the whole way: heavy rain, lightning, turbulence and poor visibility over 38 NM of mountains, with passengers rating comfort. Fly by the instruments, keep turns shallow and expect gusts on final.',
     brief: 'Two storm chasers want a ride from Pine Ridge to Red Mesa, right through the thunderstorm they are studying. Hang on, it will be bumpy.',
     start: { ap: 1, runway: 0 }, wx: 6, tm: 0, fuel: 1, comfort: true,
     legs: [{ ap: 3, task: 'Fly the storm chasers to Red Mesa', done: 'The chasers are thrilled. They got amazing footage.' }]
   },
   {
     id: 'nightfreight', title: 'Night Freight', type: 'Cargo', icon: 'moon', difficulty: 3,
+    challenge: 'Night flying: the ground is dark, so use the runway lights and glide-path guides. The heavy load burns fuel 25% faster, so you must refuel at Greenfield before the 33 NM leg to Coral Key.',
     brief: 'Overnight parcels from Red Mesa need to reach Coral Key by morning. It is too far on one tank, so stop for fuel at Greenfield on the way. The load is heavy tonight, so you burn fuel faster.',
     start: { ap: 3, runway: 0 }, wx: 0, tm: 2, fuel: 1, burn: 1.25,
     legs: [
@@ -54,6 +60,7 @@ FA.MISSIONS = [
   },
   {
     id: 'rescue', title: 'Glacier Rescue', type: 'Medical', icon: 'snow', difficulty: 4, timeLimit: 18 * 60,
+    challenge: 'Only 18 minutes, with falling snow, poor visibility and mountains on every side. The Ice Field Strip is a 600 m snow strip. Fly straight there, land the first time and get back fast.',
     brief: 'A skier is hurt near the Ice Field. Fly the medic out to the snow strip, pick up the patient and get back to Glacier Point within 18 minutes. It is snowing.',
     start: { ap: 4, runway: 0 }, wx: 5, tm: 0, fuel: 1,
     legs: [
@@ -63,12 +70,14 @@ FA.MISSIONS = [
   },
   {
     id: 'pies', title: 'Pie Delivery', type: 'Cargo', icon: 'star', difficulty: 2,
+    challenge: 'Grass strip to grass strip: 560 m Miller Farm to 520 m Cedar Creek, with comfort rated. Cedar Creek sits low in a mountain valley, so plan the descent early and land short and soft.',
     brief: 'Farmer Miller baked forty pies for the Pine Ridge county fair. Fly them from Miller Farm Strip to Cedar Creek Strip. Gentle landings, or they will be pancakes.',
     start: { ap: 0, runway: 1 }, wx: 1, tm: 0, fuel: 1, comfort: true,
     legs: [{ ap: 1, runway: 1, task: 'Deliver the pies to Cedar Creek Strip', done: 'Forty pies, all in one piece. The fair is saved.' }]
   },
   {
     id: 'grandtour', title: 'Grand Tour', type: 'Sightseeing', icon: 'globe', difficulty: 5,
+    challenge: 'The longest mission: all five airports, about 200 NM, across farmland, mountains, desert, ocean and arctic. Two legs are nearly 50 NM each, so refuel at every stop, and keep it smooth because passengers rate comfort.',
     brief: 'A travel writer wants to see every airport in the region in one trip. Land at all five and bring her home to Greenfield. Plan your fuel stops.',
     start: { ap: 0, runway: 0 }, wx: 0, tm: 0, fuel: 1, comfort: true,
     legs: [
@@ -81,12 +90,14 @@ FA.MISSIONS = [
   },
   {
     id: 'firstsolo', title: 'First Solo', type: 'Training', icon: 'star', difficulty: 1,
+    challenge: 'The easiest flight in the game: calm air and a long runway. Take off, fly a gentle lap, line up with the arrow and land. Good practice for the basics.',
     brief: 'Your instructor is stepping out. Take off from Greenfield, fly a lap around the farms, and land back on the main runway. Calm skies, no rush.',
     start: { ap: 0, runway: 0 }, wx: 0, tm: 0, fuel: 1,
     legs: [{ ap: 0, runway: 0, task: 'Fly a lap and land back at Greenfield', done: 'Your instructor is grinning ear to ear. Welcome to the club.' }]
   },
   {
     id: 'eggs', title: 'Farm Fresh Eggs', type: 'Cargo', icon: 'sun', difficulty: 1,
+    challenge: 'Easy flying, but Miller Farm Strip is short grass (560 m). Come in slow with full flaps and touch down near the start. Smooth landings keep the eggs in one piece, because comfort counts.',
     brief: 'The diner at Greenfield ran out of eggs. Hop over to Miller Farm Strip, pick up two crates, and bring them back. Easy on the landings.',
     start: { ap: 0, runway: 0 }, wx: 0, tm: 0, fuel: 1, comfort: true,
     legs: [
@@ -96,6 +107,7 @@ FA.MISSIONS = [
   },
   {
     id: 'cocoa', title: 'Hot Cocoa Run', type: 'Cargo', icon: 'snow', difficulty: 2,
+    challenge: 'Clear skies, but the arctic peaks around Glacier Point are tall. Climb before you turn, and watch the terrain on the way down to the 600 m snow strip at Ice Field.',
     brief: 'The ski patrol at Ice Field Strip is out of hot cocoa, and morale is dropping fast. Fly a load up from Glacier Point and come back.',
     start: { ap: 4, runway: 0 }, wx: 0, tm: 0, fuel: 1,
     legs: [
@@ -105,12 +117,14 @@ FA.MISSIONS = [
   },
   {
     id: 'honeymoon', title: 'Honeymoon Hop', type: 'Passenger', icon: 'sun', difficulty: 2,
+    challenge: '33 NM at sunset with comfort rated: no steep turns, gentle climbs and descents. Coral Key is on an island, so the final approach is over water with the sun low in your eyes.',
     brief: 'Newlyweds want to watch the sunset from the air on the way to Coral Key. Keep it smooth and romantic. No steep turns.',
     start: { ap: 0, runway: 0 }, wx: 0, tm: 1, fuel: 1, comfort: true,
     legs: [{ ap: 2, task: 'Fly the newlyweds to Coral Key', done: 'They say it was the best sunset of their lives.' }]
   },
   {
     id: 'vet', title: 'Flying Vet', type: 'Medical', icon: 'tree', difficulty: 2,
+    challenge: 'Cloudy skies in the mountains. Cedar Creek Strip is short (520 m) and tucked in a valley between hills, so set up a steady descent early and use full flaps.',
     brief: 'A prize cow at Cedar Creek is having trouble calving. Fly Dr. Ruiz the vet out from Pine Ridge, then bring her home.',
     start: { ap: 1, runway: 0 }, wx: 1, tm: 0, fuel: 1,
     legs: [
@@ -120,6 +134,7 @@ FA.MISSIONS = [
   },
   {
     id: 'band', title: 'Band on Tour', type: 'Charter', icon: 'wind', difficulty: 3,
+    challenge: 'Gusty wind for all 32 NM with passengers rating comfort. Red Mesa\'s long 1,800 m runway helps, but expect to be pushed sideways on final: keep the arrow lined up and let it settle.',
     brief: 'A country band has a show tonight at Red Mesa, and the guitars are in the back. Gusty winds today. Keep it smooth so nobody loses their hat.',
     start: { ap: 0, runway: 0 }, wx: 2, tm: 0, fuel: 1, comfort: true,
     legs: [{ ap: 3, task: 'Fly the band to Red Mesa', done: 'They are dedicating a song to their pilot tonight.' }]
@@ -127,6 +142,7 @@ FA.MISSIONS = [
   {
     id: 'parts', title: 'Spare Parts', type: 'Cargo', icon: 'drop', difficulty: 3, timeLimit: 45 * 60,
     failText: 'Out of time. The tractor plant had to stop the line for the day.',
+    challenge: 'Rain and low visibility out of the mountains, with 45 minutes to fly 33 NM. There\'s time if you fly direct and use 2x or 4x on the way. Watch for the runway late in the rain.',
     brief: 'The tractor plant at Greenfield is down until a spare part arrives from Glacier Point. It is raining, and every minute counts. You have 45 minutes.',
     start: { ap: 4, runway: 0 }, wx: 3, tm: 0, fuel: 1,
     legs: [{ ap: 0, task: 'Rush the part to Greenfield', done: 'The plant roars back to life. The foreman owes you lunch.' }]
@@ -134,12 +150,14 @@ FA.MISSIONS = [
   {
     id: 'peasoup', title: 'Pea Soup Doctor', type: 'Medical', icon: 'fog', difficulty: 4, timeLimit: 50 * 60,
     failText: 'Out of time. The patient was driven to the city hospital instead.',
+    challenge: 'Thick fog: you may not see Greenfield\'s runway until you\'re almost on it. Line up early, fly the glide-path lights and rings, and trust the instruments. 50 minutes for 33 NM.',
     brief: 'A heart specialist is needed at Greenfield right away. Fog has rolled in, so trust your instruments and the glide path. You have 50 minutes.',
     start: { ap: 2, runway: 0 }, wx: 4, tm: 0, fuel: 1,
     legs: [{ ap: 0, task: 'Fly the doctor to Greenfield through the fog', done: 'The doctor runs for the ambulance. Fantastic flying in that soup.' }]
   },
   {
     id: 'coastpeaks', title: 'Coast to Peaks', type: 'Cargo', icon: 'moon', difficulty: 5,
+    challenge: 'The hardest mission: night and cloud, a heavy load that burns fuel 25% faster, a fuel stop at Greenfield, then mountains in the dark on the way into Pine Ridge. Plan your climb and descent carefully.',
     brief: 'Fresh fish from Coral Key for a fancy restaurant in Pine Ridge, delivered overnight. A long dark haul with a fuel stop at Greenfield. Mountains at the end. The ice chests are heavy, so you burn fuel faster.',
     start: { ap: 2, runway: 0 }, wx: 1, tm: 2, fuel: 1, burn: 1.25,
     legs: [
