@@ -57,6 +57,7 @@ FA.icon = function (name, color, size) {
     roll: '<path d="M5 13 a8 8 0 1 1 3 6" fill="none" stroke="' + color + '" stroke-width="2.6"/><path d="M3 17 L8 20 L9 14 Z" fill="' + color + '"/>',
     loop: '<path d="M4 20 C4 6 22 6 22 13 C22 20 10 20 13 12" fill="none" stroke="' + color + '" stroke-width="2.6"/>',
     warn: '<path d="M13 3 L24 22 H2 Z" fill="none" stroke="' + color + '" stroke-width="2.4"/><path d="M13 10 V15 M13 18 V19.5" stroke="' + color + '" stroke-width="2.6"/>',
+    road: '<path d="M9 3 L4 23 M17 3 L22 23" stroke="' + color + '" stroke-width="2.4" fill="none"/><path d="M13 4 V8 M13 11 V15 M13 18 V22" stroke="' + color + '" stroke-width="2"/>',
     land: '<path d="M3 22 H23" stroke="' + color + '" stroke-width="2.4"/><path d="M4 11 L20 15 L22 18 L6 15 Z" fill="' + color + '"/>',
     target: '<circle cx="13" cy="13" r="10" fill="none" stroke="' + color + '" stroke-width="2.2"/><circle cx="13" cy="13" r="4" fill="' + color + '"/>',
     stop: '<rect x="6" y="6" width="14" height="14" rx="2" fill="' + color + '"/>',

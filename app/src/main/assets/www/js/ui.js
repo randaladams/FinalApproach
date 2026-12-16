@@ -564,7 +564,13 @@ FA.pitchUpKey = function () { return FA.Save.data.settings.pitchMode === 'pilot'
         el.innerHTML = '<span style="display:flex;align-items:center;gap:12px">' + FA.icon(m.icon, '#FFB547', 22) + esc(m.title) + '</span><span class="sub" style="color:#FFB547">' + (stars || m.type) + '</span>';
         ml.appendChild(el);
         return { el: el, select: function () { self.launchMission(m); }, onFocus: function () {
-          var route = [names[m.start.ap] + (m.start.runway ? ' (' + FA.AIRPORTS[m.start.ap].runways[m.start.runway].name + ')' : '')].concat(m.legs.map(function (L) { return L.runway ? FA.AIRPORTS[L.ap].runways[L.runway].name : names[L.ap]; }));
+          var route = [m.start.air ? 'In the air, 3,000 ft over the farms' : names[m.start.ap] + (m.start.runway ? ' (' + FA.AIRPORTS[m.start.ap].runways[m.start.runway].name + ')' : '')].concat(m.legs.map(function (L) {
+            if (L.type === 'road') return L.road;
+            if (L.type === 'photo') return 'Photo rings: ' + L.points.map(function (q) { return q.name; }).join(', ');
+            if (L.type === 'search') return 'Search area southeast of ' + names[m.start.ap];
+            if (L.type === 'touchgo') return L.count + ' touch-and-gos at ' + names[L.ap];
+            return L.runway ? FA.AIRPORTS[L.ap].runways[L.runway].name : names[L.ap];
+          }));
           var pips = ''; for (var i = 1; i <= 5; i++) pips += '<span style="width:12px;height:12px;border-radius:3px;background:' + (i <= m.difficulty ? '#FFB547' : 'rgba(232,238,246,0.2)') + '"></span>';
           md.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center"><span class="kicker mono">' + m.type.toUpperCase() + '</span><span style="display:flex;gap:5px;align-items:center;font-size:12px;color:#9AACC4">DIFFICULTY ' + pips + '</span></div>' +
             '<div style="font-size:32px;font-weight:700">' + esc(m.title) + '</div>' +

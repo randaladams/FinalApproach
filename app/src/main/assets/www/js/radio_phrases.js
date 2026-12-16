@@ -60,6 +60,14 @@ FA.RADIO_PHRASES = {
   // missions, fuel and emergencies
   m_Passenger: 'Got a passenger aboard today? Keep it smooth for them.', m_Medical: 'Medical flight, you have priority. The airspace is all yours.',
   m_Cargo: 'Cargo run today. Safe travels.', m_Charter: 'Hope your passengers brought their raincoats.', m_Sightseeing: 'Enjoy the sightseeing. The views are great today.', m_Training: 'First solo, huh? You will do great. We are all watching.',
+  m_Rescue: 'Search and rescue today. Thanks for helping out. Fly low and keep your eyes peeled.',
+  m_Emergency: 'Stay calm and fly the plane. You have got this.',
+  // mission moments
+  r_tg1: 'That is one. Nice work. Come around and do it again.', r_tg2: 'That is two. One more to go.', r_tg3: 'That is three! Bring it around for a full stop.',
+  r_photo: 'Great shot! The photographer is thrilled.',
+  r_spotted: 'We see them too! Circle the boat so the coast guard can find it.',
+  r_circled: 'The coast guard is on the way. Great work. Head on home.',
+  r_highway: 'We heard that engine quit. Stay calm and hold sixty five knots. Highway nine is right below you. Glide it in.',
   leg_1: 'Delivery confirmed. Nice work!', leg_2: 'All set here. You are good to go.', m_done: 'Mission accomplished! Great flying today.',
   m_kidney: 'The surgical team has it. You just saved a life.',
   fuel_1: 'Fuel truck is on the way. Sit tight.', fuel_2: 'Tanks are full. You are good to go.',

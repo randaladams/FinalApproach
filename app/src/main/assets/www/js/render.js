@@ -93,6 +93,7 @@
     this.lineBuf = gl.createBuffer();
     this.dynBuf = gl.createBuffer();
     this.ringBuf = gl.createBuffer(); this.ringCount = 0;
+    this.markUBuf = gl.createBuffer(); this.markUCount = 0; this.markLBuf = gl.createBuffer(); this.markLCount = 0;
     this.flash = this.flash || 0;
   };
 
@@ -442,6 +443,15 @@
         gl.disable(gl.BLEND);
       }
 
+      // ---- mission markers ----
+      if (this.markLCount) { gl.useProgram(p.p); gl.uniformMatrix4fv(p.u.uM, false, I); this.drawLit({ buf: this.markLBuf, count: this.markLCount }); }
+      if (this.markUCount) {
+        gl.useProgram(p.p); gl.uniformMatrix4fv(p.u.uM, false, I);
+        gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+        gl.uniform1f(p.u.uUnlit, 1); gl.uniform1f(p.u.uAlpha, 0.9);
+        this.drawLit({ buf: this.markUBuf, count: this.markUCount });
+        gl.uniform1f(p.u.uUnlit, 0); gl.uniform1f(p.u.uAlpha, 1); gl.depthMask(true); gl.disable(gl.BLEND);
+      }
       // ---- glide path rings ----
       if (this.ringCount && sc.rings) {
         gl.useProgram(p.p); gl.uniformMatrix4fv(p.u.uM, false, I);
@@ -540,6 +550,15 @@
       var data = mb.array();
       gl.bindBuffer(gl.ARRAY_BUFFER, this.ringBuf); gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
       this.ringCount = data.length / 9;
+    },
+
+    // mission markers: unlit (photo rings) and lit (the boat) triangles, rebuilt by the game now and then
+    setMarks: function (unlit, lit) {
+      var gl = this.gl;
+      this.markUCount = unlit && unlit.length ? unlit.length / 9 : 0;
+      this.markLCount = lit && lit.length ? lit.length / 9 : 0;
+      if (this.markUCount) { gl.bindBuffer(gl.ARRAY_BUFFER, this.markUBuf); gl.bufferData(gl.ARRAY_BUFFER, unlit instanceof Float32Array ? unlit : new Float32Array(unlit), gl.DYNAMIC_DRAW); }
+      if (this.markLCount) { gl.bindBuffer(gl.ARRAY_BUFFER, this.markLBuf); gl.bufferData(gl.ARRAY_BUFFER, lit instanceof Float32Array ? lit : new Float32Array(lit), gl.DYNAMIC_DRAW); }
     },
 
     translateScale: function (tr, sc) {

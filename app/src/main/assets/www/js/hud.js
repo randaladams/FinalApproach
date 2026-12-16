@@ -89,13 +89,24 @@
     text(x, 'LEG ' + (M.leg + 1) + ' OF ' + m.legs.length + ' · ' + m.type.toUpperCase(), 50, 42, '600 12px ' + SANS, AM);
     var task = L.task; if (task.length > 34) task = task.slice(0, 33) + '…';
     text(x, task, 50, 66, '600 17px ' + SANS, TX);
-    var rel = (t.brg - hdg) * D;
+    var wpA = g.missionWaypoint && g.missionWaypoint();
+    var rel = ((wpA ? FA.vecHdg(wpA.x - P.pos[0], wpA.z - P.pos[2]) : t.brg) - hdg) * D;
     x.save(); x.translate(64, 100); x.rotate(rel);
     x.fillStyle = CY; x.beginPath(); x.moveTo(0, -14); x.lineTo(8, 11); x.lineTo(0, 6); x.lineTo(-8, 11); x.closePath(); x.fill();
     x.restore();
     var gs = Math.max(20, Math.hypot(P.vel[0], P.vel[2])), nm = t.dist / 1852, eta = t.dist / gs / 60;
+    var wp = g.missionWaypoint && g.missionWaypoint();
+    if (wp) { // photo ring, search area or boat instead of a runway
+      var wd = Math.hypot(wp.x - P.pos[0], wp.z - P.pos[2]);
+      text(x, wp.name, 88, 96, '600 15px ' + SANS, TX);
+      text(x, ((wd / 1852) < 10 ? (wd / 1852).toFixed(1) : Math.round(wd / 1852)) + ' NM · ' + wp.sub, 88, 118, '500 14px ' + MONO, '#9BE7F7');
+    } else if (t.rw.road || !t.rw.airport) {
+      text(x, t.rw.name, 88, 96, '600 15px ' + SANS, TX);
+      text(x, (nm < 10 ? nm.toFixed(1) : Math.round(nm)) + ' NM · ETA ' + Math.max(1, Math.round(eta)) + ' min', 88, 118, '500 14px ' + MONO, '#9BE7F7');
+    } else {
     text(x, (t.rw.surface !== 'asphalt' ? t.rw.name : t.rw.airport.name) + ' ' + t.ident, 88, 96, '600 15px ' + SANS, TX);
     text(x, (nm < 10 ? nm.toFixed(1) : Math.round(nm)) + ' NM · ETA ' + Math.max(1, Math.round(eta)) + ' min', 88, 118, '500 14px ' + MONO, '#9BE7F7');
+    }
     var left = g.missionTimeLeft();
     if (left !== null) {
       var mm = Math.max(0, Math.floor(left / 60)), ss = Math.max(0, Math.floor(left % 60));

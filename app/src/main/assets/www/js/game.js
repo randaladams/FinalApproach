@@ -142,7 +142,7 @@
     else this.say('Fly to ' + rw.name + ' · Runway ' + lbl, 'Follow the arrow at the top left. Lower the gear (' + FA.keyLabel('PLAYPAUSE') + ') before landing.', 7);
     this.target = { rw: rw, end: end };
     this.preferRw = rw;
-    this.rings = null;
+    this.rings = null; if (this.R && this.R.setMarks) this.R.setMarks(null, null); this.marksOn = false;
   };
 
   Game.prototype.makeBolt = function () {
@@ -583,7 +583,7 @@
     if (f.landing && f.rollout) {
       if (!P.onGround) {
         if (P.agl > 15 && this.time - f.lastTouch > 2) {
-          if (f.landing.onRunway) { this.award('touch_go'); f.tngRw = f.landing.rw; }
+          if (f.landing.onRunway) { this.award('touch_go'); f.tngRw = f.landing.rw; if (this.missionTouchGo) this.missionTouchGo(f.landing); }
           f.landing = null; f.rollout = null; f.liftoffRunway = null;
           var rr = W.runwayAt(P.pos[0], P.pos[2]);
           f.firstFlightDone = true;
@@ -752,6 +752,9 @@
     var plane = { pos: P.pos, r: P.r, u: P.u, f: P.f, vel: P.vel, gearPos: P.gearPos, propAngle: P.propAngle, agl: P.agl,
       shadowY: W.groundAt(P.pos[0], P.pos[2]) };
     if (this.flight && this.flight.crashed) showPlane = this.flight.crashT < 0.15 && showPlane;
+    var wp = this.missionWaypoint && this.missionWaypoint(), Mx = this.mission;
+    if (Mx && !Mx.done && Mx.ls && Mx.ls.boat && Math.sin(this.time * 6) > 0) lights.push({ p: [Mx.ls.boat[0], W.water + 8, Mx.ls.boat[1]], s: 14, c: [1.9, 0.35, 0.2, 1] }); // distress light
+    if (wp && wp.y !== undefined) lights.push({ p: [wp.x, wp.y, wp.z], s: 9, c: [1.8, 1.4, 0.5, 1] });
     return { plane: plane, showPlane: showPlane, lights: lights, landLight: landLight, smoke: this.smoke, rings: !!this.rings };
   };
 

@@ -164,6 +164,62 @@ FA.MISSIONS = [
       { ap: 0, task: 'Refuel at Greenfield', done: 'Fuel truck on the way. The fish are still on ice.' },
       { ap: 1, task: 'Deliver the fish to Pine Ridge', done: 'The chef is thrilled. Tonight\'s special is on you.' }
     ]
+  },
+  {
+    id: 'touchgo', title: 'Touch-and-Go School', type: 'Training', icon: 'loop', difficulty: 1,
+    challenge: 'Easy flying, lots of practice: three landings in a row without stopping. Touch down, keep rolling, add full throttle and climb away. Then a final full-stop landing. Calm air and a long runway.',
+    brief: 'Your instructor wants to see three touch-and-gos at Greenfield: land, keep rolling, power up and take off again. Then bring it in for a full stop.',
+    start: { ap: 0, runway: 0 }, wx: 0, tm: 0, fuel: 1,
+    legs: [
+      { type: 'touchgo', ap: 0, runway: 0, count: 3, task: 'Do 3 touch-and-gos at Greenfield', done: 'Three for three. Your instructor gives a thumbs up.' },
+      { ap: 0, runway: 0, task: 'Land and stop at Greenfield', done: 'Smooth work. You are signed off on touch-and-gos.' }
+    ]
+  },
+  {
+    id: 'photos', title: 'Peak Photographer', type: 'Sightseeing', icon: 'snow', difficulty: 2,
+    challenge: 'Fly through a ring beside each of three peaks around Glacier Point, all about 6,000 ft up. Keep under 110 kt at each ring or the photo comes out blurry and you have to come around again. Climb early: the mountains are tall.',
+    brief: 'A magazine photographer wants shots of the three tallest peaks around Glacier Point. Fly through the ring beside each peak, nice and steady, then bring her home.',
+    start: { ap: 4, runway: 0 }, wx: 0, tm: 0, fuel: 1,
+    legs: [
+      { type: 'photo', maxKt: 110, points: [
+          { name: 'North Spire', peak: [39250, -41500] },
+          { name: 'East Horn', peak: [51500, -44250] },
+          { name: 'South Dome', peak: [39500, -50250] }],
+        task: 'Fly through the ring at each peak', done: 'Three perfect shots. The cover is going to look amazing.' },
+      { ap: 4, runway: 0, task: 'Land back at Glacier Point', done: 'The photographer is already picking her favorite.' }
+    ]
+  },
+  {
+    id: 'highway', title: 'Highway Hero', type: 'Emergency', icon: 'road', difficulty: 3,
+    challenge: 'You start in the air and the engine quits a few seconds later, with no airport in reach. Hold about 65 kt to glide, hold Menu to open the map, and land on Highway 9 below. Line up along the road and touch down softly.',
+    brief: 'A ferry flight over the farmland at 3,000 ft. Something does not sound right with the engine. If it quits, Highway 9 is just below you.',
+    start: { ap: 0, air: { x: 21740, z: 12412, agl: 915, hdg: 119, kt: 95 } }, engineFailAfter: 6, wx: 0, tm: 0, fuel: 1,
+    legs: [
+      { type: 'road', road: 'Highway 9', task: 'Glide down and land on Highway 9', done: 'Traffic stopped to cheer. Not a scratch on the plane.' }
+    ]
+  },
+  {
+    id: 'search', title: 'Lost at Sea', type: 'Rescue', icon: 'drop', difficulty: 3,
+    challenge: 'The boat is somewhere in a 3 km search area over open water, and you will only spot it below 1,500 ft and within about half a mile. Fly a search pattern back and forth, then circle the boat once. Watch your height over the water, then fly back to Coral Key.',
+    brief: 'A fishing boat lost its engine off Coral Key and is drifting. Search the area to the southeast, find the boat, circle it so the coast guard can see where it is, then come home.',
+    start: { ap: 2, runway: 0 }, wx: 1, tm: 0, fuel: 1,
+    legs: [
+      { type: 'search', area: [54660, 47000], radius: 3000, task: 'Find the boat and circle it', done: 'The coast guard has them. Everyone is safe.' },
+      { ap: 2, runway: 0, task: 'Return to Coral Key', done: 'The fishermen are buying you dinner tonight.' }
+    ]
+  },
+  {
+    id: 'striphop', title: 'Strip Hopper', type: 'Cargo', icon: 'land', difficulty: 4,
+    challenge: 'Four short grass strips in four different landscapes: farmland, a mountain valley, the desert and a tiny island strip. Every landing is a short-field landing. Grass strips have no fuel, so plan to stop at a main runway to refuel between them.',
+    brief: 'The country mail run: drop a sack at every grass strip in the region, then finish at Coral Key. Short strips, long legs, and no fuel on the grass.',
+    start: { ap: 0, runway: 0 }, wx: 0, tm: 0, fuel: 1,
+    legs: [
+      { ap: 0, runway: 1, task: 'Deliver mail to Miller Farm Strip', done: 'Mrs. Miller waves from the porch.' },
+      { ap: 1, runway: 1, task: 'Deliver mail to Cedar Creek Strip', done: 'The ranger station has its mail.' },
+      { ap: 3, runway: 1, task: 'Deliver mail to Coyote Wash Strip', done: 'Delivered to the trading post.' },
+      { ap: 2, runway: 1, task: 'Deliver mail to Pelican Cay Strip', done: 'The island post office says thanks.' },
+      { ap: 2, runway: 0, task: 'Finish at Coral Key', done: 'Every strip in the region got its mail today.' }
+    ]
   }
 ];
 
@@ -171,18 +227,118 @@ FA.MISSIONS = [
   var G = FA.Game.prototype;
 
   G.startMission = function (m) {
-    this.startFlight({ ap: m.start.ap, runway: m.start.runway, wx: m.wx, tm: m.tm, start: 'runway', fuel: 1 });
+    var A = m.start.air;
+    this.startFlight({ ap: m.start.ap, runway: m.start.runway || 0, wx: m.wx, tm: m.tm, start: A ? 'air' : 'runway', fuel: 1 });
+    if (A) { // mission that starts in the air at a set spot
+      var P = this.plane, gh = this.world.groundAt(A.x, A.z);
+      P.reset({ pos: [A.x, gh + A.agl, A.z], hdg: A.hdg, speed: A.kt / 1.944, gear: false, throttle: 0.65 });
+      this.world.tiles.prebuild({ pos: P.pos, f: P.f }, 12000);
+    }
     this.plane.burn = m.burn || 1;
-    this.mission = { def: m, leg: 0, t0: this.time, comfort: 100, grades: [], done: false, rewound: 0 };
+    this.mission = { def: m, leg: 0, t0: this.time, comfort: 100, grades: [], done: false, rewound: 0, ls: null };
     this.setLeg();
     var L = m.legs[0];
-    this.say(m.title, L.task + '. Take off when ready.', 8);
+    this.say(m.title, L.task + (A ? '.' : '. Take off when ready.'), 8);
   };
 
+  // where a photo ring goes: beside the peak, toward the airport, at summit height
+  function photoPoint(W, pt, ap) {
+    var px = pt.peak[0], pz = pt.peak[1], dx = ap.x - px, dz = ap.z - pz, d = Math.hypot(dx, dz) || 1;
+    var x = px + dx / d * 650, z = pz + dz / d * 650, y = Math.max(W.heightAt(px, pz) + 40, W.groundAt(x, z) + 180);
+    return { x: x, z: z, y: y, r: 70, name: pt.name };
+  }
+
   G.setLeg = function () {
-    var M = this.mission, L = M.def.legs[M.leg], ap = this.world.airports[L.ap];
-    this.destAp = ap; this.destRw = L.runway !== undefined ? ap.runways[L.runway] : null;
-    this.preferRw = this.destRw || ap.runways[0];
+    var M = this.mission, L = M.def.legs[M.leg], W = this.world;
+    var ap = L.ap !== undefined ? W.airports[L.ap] : null;
+    this.destAp = ap; this.destRw = ap && L.runway !== undefined ? ap.runways[L.runway] : null;
+    this.preferRw = this.destRw || (ap && ap.runways[0]);
+    if (!M.ls || M.ls.leg !== M.leg) { // fresh state for this leg (kept when going back 2 minutes)
+      var ls = M.ls = { leg: M.leg };
+      if (L.type === 'touchgo') ls.n = 0;
+      if (L.type === 'photo') { ls.i = 0; ls.armed = true; var home = W.airports[M.def.start.ap]; ls.pts = L.points.map(function (pt) { return photoPoint(W, pt, home); }); }
+      if (L.type === 'search') {
+        var bx, bz, tries = 0; // the boat drifts somewhere in the search area, on open water
+        do { var a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * L.radius * 0.8; bx = L.area[0] + Math.cos(a) * r; bz = L.area[1] + Math.sin(a) * r; tries++; }
+        while (W.heightAt(bx, bz) > W.water - 3 && tries < 50);
+        ls.boat = [bx, bz]; ls.spotted = false; ls.turn = 0; ls.prevHdg = null; ls.hiWarn = 0;
+      }
+    }
+    if (L.type === 'road' && !this.divert) { // point the arrow at the nearest stretch of the highway
+      var near = FA.Map.places(this).filter(function (p) { return p.kind === 'Highway' && (!L.road || p.name === L.road); })[0];
+      if (near) { this.setDivert(near); this.toasts = []; }
+    }
+    this.marksT = -1;
+  };
+
+  // the waypoint the mission card points at for legs that aren't a landing
+  G.missionWaypoint = function () {
+    var M = this.mission; if (!M || M.done) return null;
+    var L = M.def.legs[M.leg], ls = M.ls; if (!ls) return null;
+    if (L.type === 'photo' && ls.pts[ls.i]) { var q = ls.pts[ls.i]; return { x: q.x, z: q.z, y: q.y, name: q.name + ' ring', sub: 'photo ' + (ls.i + 1) + ' of ' + ls.pts.length + ' · ' + Math.round(q.y * 3.281 / 100) * 100 + ' ft' }; }
+    if (L.type === 'search') {
+      if (!ls.spotted) return { x: L.area[0], z: L.area[1], name: 'Search area', sub: 'search below 1,500 ft', r: L.radius };
+      return { x: ls.boat[0], z: ls.boat[1], name: 'The boat', sub: 'circled ' + Math.min(100, Math.round(Math.abs(ls.turn) / 3.3)) + '%' };
+    }
+    return null;
+  };
+
+  // finish the current leg and move on
+  G.advanceLeg = function (msg) {
+    var M = this.mission, leg = M.def.legs[M.leg];
+    this.toast('Leg ' + (M.leg + 1) + ' complete', leg.done, 'land');
+    this.missionLegT = this.time;
+    M.leg++;
+    if (M.leg >= M.def.legs.length) { this.missionComplete(); return; }
+    this.setLeg();
+    this.say('Next: ' + M.def.legs[M.leg].task, msg || 'Take off when ready.', 8);
+  };
+
+  // a touch-and-go just happened (called from the landing code)
+  G.missionTouchGo = function (landing) {
+    var M = this.mission; if (!M || M.done) return;
+    var L = M.def.legs[M.leg];
+    if (L.type !== 'touchgo' || !landing || landing.rw !== this.destRw) return;
+    M.ls.n++;
+    if (landing.grade) M.grades.push(landing.grade);
+    if (FA.radio) FA.radio.post(['cs', 'r_tg' + Math.min(3, M.ls.n)]);
+    if (M.ls.n >= L.count) this.advanceLeg('Come around and land for a full stop.');
+    else this.say('Touch-and-go ' + M.ls.n + ' of ' + L.count, 'Climb out, come around and do it again.', 5);
+  };
+
+  // markers in the world for the current leg: a photo ring that faces you, or the drifting boat
+  G.missionMarks = function () {
+    var M = this.mission, P = this.plane, W = this.world, R = this.R;
+    if (!M || M.done || !M.ls) { if (this.marksOn) { R.setMarks(null, null); this.marksOn = false; } return; }
+    var L = M.def.legs[M.leg], ls = M.ls;
+    if (L.type !== 'photo' && L.type !== 'search') { if (this.marksOn) { R.setMarks(null, null); this.marksOn = false; } return; }
+    if (this.marksT >= 0 && this.time - this.marksT < 0.5) return;
+    this.marksT = this.time; this.marksOn = true;
+    var un = new FA.MeshBuilder(), lit = new FA.MeshBuilder(), up = [0, 1, 0];
+    if (L.type === 'photo') {
+      ls.pts.forEach(function (q, k) {
+        if (k < ls.i) return;
+        var dx = q.x - P.pos[0], dz = q.z - P.pos[2], d = Math.hypot(dx, dz) || 1, right = [-dz / d, 0, dx / d];
+        var col = k === ls.i ? [1.0, 0.78, 0.30] : [0.36, 0.84, 0.94], Rr = q.r, w = 5, N = 32;
+        for (var j = 0; j < N; j++) {
+          var a0 = j / N * Math.PI * 2, a1 = (j + 1) / N * Math.PI * 2;
+          var Pt = function (a, rad) { return V.add([q.x, q.y, q.z], V.add(V.scale(right, Math.cos(a) * rad), V.scale(up, Math.sin(a) * rad))); };
+          un.quad(Pt(a0, Rr - w), Pt(a1, Rr - w), Pt(a1, Rr), Pt(a0, Rr), col);
+        }
+      });
+    } else if (ls.boat) {
+      var bx = ls.boat[0], bz = ls.boat[1], y = W.water, rot = 0.6, k2 = 1.8, cs = Math.cos(rot), sn = Math.sin(rot);
+      lit.box(bx, y - 1, bz, 11 * k2, 2.0 * k2, 3.6 * k2, rot, [0.92, 0.93, 0.95], [0.75, 0.55, 0.35]);                       // hull with a wooden deck
+      lit.box(bx - cs * 1.5 * k2, y + 2.2, bz - sn * 1.5 * k2, 3.6 * k2, 2.2 * k2, 2.6 * k2, rot, [0.25, 0.45, 0.75]);         // cabin
+      lit.box(bx + cs * 3.2 * k2, y + 2.2, bz + sn * 3.2 * k2, 1.4 * k2, 0.5 * k2, 1.4 * k2, rot, [1.0, 0.45, 0.1]);           // orange life raft
+      // bright green sea-dye patch around the boat, so it can be spotted from the air
+      var N = 24, c0 = [bx, y + 0.25, bz], dye = [0.32, 0.88, 0.6];
+      for (var j = 0; j < N; j++) {
+        var a0 = j / N * Math.PI * 2, a1 = (j + 1) / N * Math.PI * 2, r0 = 70 + 9 * Math.sin(a0 * 3) + 6 * Math.sin(a0 * 5 + 1), r1 = 70 + 9 * Math.sin(a1 * 3) + 6 * Math.sin(a1 * 5 + 1);
+        un.tri(c0, [bx + Math.cos(a1) * r1, y + 0.25, bz + Math.sin(a1) * r1], [bx + Math.cos(a0) * r0, y + 0.25, bz + Math.sin(a0) * r0], dye, [0, 1, 0]);
+      }
+    }
+    R.setMarks(un.array(), lit.array());
   };
 
   G.missionTimeLeft = function () {
@@ -203,6 +359,43 @@ FA.MISSIONS = [
       if (Math.abs(P.q) > 0.45) M.comfort -= dt * 3;
       M.comfort = Math.max(0, M.comfort);
     }
+    // scripted engine failure (Highway Hero)
+    if (M.def.engineFailAfter && !this.engineOut && this.time - M.t0 > M.def.engineFailAfter) {
+      this.failEngine('mission');
+      if (FA.radio) FA.radio.post(['cs', 'r_highway']);
+    }
+    var L = M.def.legs[M.leg], ls = M.ls, kt = P.ias * FA.KT;
+    if (L.type === 'photo' && ls && ls.pts[ls.i]) {
+      var q = ls.pts[ls.i], dh = Math.hypot(q.x - P.pos[0], q.z - P.pos[2]), dv = Math.abs(P.pos[1] - q.y);
+      if (dh > 400) ls.armed = true;
+      if (ls.armed && dh < q.r + 25 && dv < q.r) {
+        ls.armed = false;
+        if (kt > L.maxKt) this.say('Too fast: the photo is blurry', 'Slow below ' + L.maxKt + ' kt and come around through the ring again.', 6);
+        else {
+          ls.i++; this.A.tone(1250, 0.12, 0.05, 'sine');
+          if (FA.radio) FA.radio.post(['cs', 'r_photo']);
+          if (ls.i >= ls.pts.length) this.advanceLeg('Head back and land.');
+          else this.toast('Photo of ' + q.name, 'Great shot! Next: ' + ls.pts[ls.i].name + '.', 'star');
+          this.marksT = -1;
+        }
+      }
+    }
+    if (L.type === 'search' && ls && ls.boat && !P.onGround) {
+      var db = Math.hypot(ls.boat[0] - P.pos[0], ls.boat[1] - P.pos[2]);
+      if (!ls.spotted) {
+        if (db < 950 && P.agl < 460) {
+          ls.spotted = true; this.marksT = -1;
+          this.say('Boat spotted!', 'Circle it once so the coast guard can see where it is.', 7);
+          if (FA.radio) FA.radio.post(['cs', 'r_spotted']);
+        } else if (db < 1500 && P.agl >= 460 && this.time - ls.hiWarn > 25) { ls.hiWarn = this.time; this.say('Too high to spot anything', 'Come down below 1,500 ft to search.', 5); }
+      } else if (db < 2200) {
+        var h = P.euler().hdg;
+        if (ls.prevHdg !== null) ls.turn += FA.wrapAngle((h - ls.prevHdg) * FA.DEG) / FA.DEG;
+        ls.prevHdg = h;
+        if (Math.abs(ls.turn) >= 330) { if (FA.radio) FA.radio.post(['cs', 'r_circled']); this.advanceLeg('Fly back to Coral Key.'); }
+      } else ls.prevHdg = null;
+    }
+    this.missionMarks();
     var left = this.missionTimeLeft();
     if (left !== null && left <= 0) this.missionFail(M.def.failText || ('Out of time. ' + (M.def.id === 'kidney' ? 'The hospital had to find another donor.' : 'The patient was flown out by helicopter instead.')));
   };
@@ -224,7 +417,7 @@ FA.MISSIONS = [
     var S = this.snaps || (this.snaps = []), last = S[S.length - 1];
     if (last && this.time - last.t < 10) return;
     S.push({ t: this.time, plane: clonePlane(this.plane), engineOut: this.engineOut ? JSON.parse(JSON.stringify(this.engineOut)) : null,
-      airTime: this.airTime, leg: M ? M.leg : 0, comfort: M ? M.comfort : 0, grades: M ? M.grades.slice() : [], canRefuel: !!f.canRefuel, everAirborne: f.everAirborne });
+      airTime: this.airTime, ls: M && M.ls ? JSON.parse(JSON.stringify(M.ls)) : null, leg: M ? M.leg : 0, comfort: M ? M.comfort : 0, grades: M ? M.grades.slice() : [], canRefuel: !!f.canRefuel, everAirborne: f.everAirborne });
     if (S.length > 20) S.shift();
   };
   G.canRewind = function () { return !!(this.snaps && this.snaps.length); };
@@ -237,7 +430,7 @@ FA.MISSIONS = [
     P.crashed = false; P.turnHold = null;
     this.engineOut = snap.engineOut ? JSON.parse(JSON.stringify(snap.engineOut)) : null;
     this.airTime = snap.airTime; this.time = snap.t;
-    if (M) { M.leg = snap.leg; M.comfort = snap.comfort; M.grades = snap.grades.slice(); M.done = false; M.rewound++; this.setLeg(); }
+    if (M) { M.leg = snap.leg; M.ls = snap.ls ? JSON.parse(JSON.stringify(snap.ls)) : null; M.comfort = snap.comfort; M.grades = snap.grades.slice(); M.done = false; M.rewound++; this.divert = null; this.setLeg(); }
     this.flight = {
       startedOnGround: P.onGround, airborneSince: P.onGround ? null : 0, liftoffRunway: null,
       everAirborne: snap.everAirborne, firstFlightDone: true, landing: null, rollout: null, stoppedT: 0,
@@ -261,17 +454,25 @@ FA.MISSIONS = [
       M.grades.push(L.grade);
       if (M.def.comfort && L.fpm > 400) M.comfort = Math.max(0, M.comfort - 15);
     }
+    if (leg.type === 'road') {
+      if (L.road && (!leg.road || L.runwayName === leg.road || (L.stopRw && L.stopRw.name === leg.road))) { this.advanceLeg(); return; }
+      this.missionFail(L.road ? 'You landed on ' + L.runwayName + '. Safe, but this mission needed Highway 9.' : 'You landed safely, but not on Highway 9. Try again: hold Menu for the map.', true);
+      return;
+    }
     var here = L.stopRw && !L.stopRw.road ? L.stopRw : null;
+    // stopped just beside the strip or runway you were heading for (on the grass next to it): close enough
+    if (this.destRw && here !== this.destRw) {
+      var lc = W.local(this.destRw, P.pos[0], P.pos[2]);
+      if (Math.abs(lc.across) < this.destRw.wid / 2 + 25 && Math.abs(lc.along) < this.destRw.len / 2 + 60) here = this.destRw;
+    }
     var atLeg = here && here.airport === this.destAp && (!this.destRw || here === this.destRw);
     if (this.engineOut) { this.missionFail('Emergency landing after the engine quit. The mission is over, but everyone walked away safely.', true); return; }
     if (!here) { this.missionFail(L.road ? 'You landed on ' + L.runwayName + '. Safe, but the mission is over.' : 'You landed away from an airport. Safe, but the mission is over.', true); return; }
-    if (atLeg) {
-      this.toast('Leg ' + (M.leg + 1) + ' complete', leg.done, 'land');
-      this.missionLegT = this.time;
-      M.leg++;
-      if (M.leg >= M.def.legs.length) { this.missionComplete(); return; }
-      this.setLeg();
-      this.say('Next: ' + M.def.legs[M.leg].task, (here.airport.fuel ? 'Stay stopped to refuel, then ' : '') + 'take off when ready.', 8);
+    if (leg.type === 'touchgo' || leg.type === 'photo' || leg.type === 'search') {
+      var more = leg.type === 'touchgo' ? 'That was a full stop. Take off and do ' + (leg.count - M.ls.n) + ' more touch-and-go' + (leg.count - M.ls.n > 1 ? 's' : '') + ': keep rolling and add power.' : 'Take off when ready: ' + leg.task.toLowerCase() + '.';
+      this.say(here.airport.name, (here.airport.fuel ? 'Stay stopped to refuel. ' : '') + more, 7);
+    } else if (atLeg) {
+      this.advanceLeg((here.airport.fuel ? 'Stay stopped to refuel, then ' : '') + 'take off when ready.');
     } else {
       this.say(here.airport.name, (here.airport.fuel ? 'Stay stopped to refuel. ' : '') + 'Your destination is ' + this.destAp.name + '.', 6);
     }

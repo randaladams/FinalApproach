@@ -150,6 +150,22 @@
         x.lineWidth = 4; x.strokeStyle = 'rgba(6,14,26,0.85)'; x.strokeText(t, lx, ly);
         x.fillStyle = rw.main ? '#FFFFFF' : '#D7EEC0'; x.fillText(t, lx, ly);
       });
+      // mission markers: search area, photo rings, the boat once spotted
+      var Mm = G.mission;
+      if (Mm && !Mm.done && Mm.ls) {
+        var Lm = Mm.def.legs[Mm.leg], lsm = Mm.ls;
+        x.strokeStyle = '#FFB547'; x.fillStyle = '#FFB547'; x.lineWidth = 2; x.font = '700 13px Roboto, sans-serif'; x.textAlign = 'left';
+        if (Lm.type === 'search') {
+          x.setLineDash([6, 6]); x.beginPath(); x.arc(X(Lm.area[0]), Y(Lm.area[1]), Lm.radius * sc, 0, Math.PI * 2); x.stroke(); x.setLineDash([]);
+          x.fillText('Search area', X(Lm.area[0]) + Lm.radius * sc + 6, Y(Lm.area[1]));
+          if (lsm.spotted) { x.beginPath(); x.arc(X(lsm.boat[0]), Y(lsm.boat[1]), 6, 0, Math.PI * 2); x.fill(); x.fillText('Boat', X(lsm.boat[0]) + 9, Y(lsm.boat[1]) + 4); }
+        }
+        if (Lm.type === 'photo') lsm.pts.forEach(function (q, k) {
+          if (k < lsm.i) return;
+          x.beginPath(); x.arc(X(q.x), Y(q.z), 7, 0, Math.PI * 2); x.stroke();
+          x.fillText(q.name, X(q.x) + 10, Y(q.z) + 4);
+        });
+      }
       // selected place
       if (sel) {
         x.strokeStyle = '#5CD6F0'; x.lineWidth = 2; x.setLineDash([4, 5]);

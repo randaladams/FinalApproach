@@ -155,7 +155,7 @@
         var auth = 1.0 + 2.0 * FA.clamp((Vsp - 35) / 35, 0, 1); // gentler at landing speeds, up to +3 g when fast
         var nz = base + spd + (ctl.pitch > 0 ? ctl.pitch * auth : ctl.pitch * 0.75 * auth);
         var flareH = FA.clamp(-this.vel[1] * 2.2, 8, 25); // start sooner when coming down fast
-        if (approach && this.agl < flareH && this.vel[1] < 1 && this.throttle < 0.45) {
+        if ((approach && this.throttle < 0.45 || this.engineFailed && !this.stalled) && this.agl < flareH && this.vel[1] < 1) { // auto-flare, also for a dead-stick landing
           // automatic flare: aim for a gently shallower path the closer the wheels get to the ground
           var gT = -Math.min(3, 0.9 + Math.max(this.agl, 0) * 0.25) * D + ctl.pitch * 2.5 * D;
           nz = base + FA.clamp((gT - gamma) * 7 - pathRate * Vsp / G * 0.6, -0.45, 0.7);

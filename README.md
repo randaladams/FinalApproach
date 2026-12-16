@@ -43,7 +43,7 @@ A Fire TV game controller also works: A = Select, B = Back, X = gear, Y = camera
 ## What's in it
 
 - **One connected region** about 190 km across: all five airports, with the terrain blending between them (farmland, mountains, desert, the island coast and snowy fjords), plus three highways. Fly from any airport to any other.
-- **Missions:** eighteen story missions from easy (First Solo, Farm Fresh Eggs) to hard (training, passenger, medical, cargo, charter, sightseeing) with multi-stop routes, pickups and drop-offs, time limits, passenger comfort ratings and fuel stops. Ratings of 1 to 3 stars are saved.
+- **Missions:** twenty-three story missions from easy (First Solo, Farm Fresh Eggs, Touch-and-Go School) to hard: passenger, medical, cargo, charter, sightseeing, training, a dead-stick highway landing (Highway Hero), a search at sea (Lost at Sea), fly-through photo rings (Peak Photographer) and a five-strip mail run (Strip Hopper) with multi-stop routes, pickups and drop-offs, time limits, passenger comfort ratings and fuel stops. Ratings of 1 to 3 stars are saved.
 - **Fuel:** a full tank lasts about 36 minutes at cruise power. Stop on any airport's main runway after landing to refuel. Running dry stops the engine.
 - **Engine failures:** very rarely (long flights only) the engine quits. Glide at 65 kt to a runway, a highway or a flat field. Settings has a temporary Engine failure test switch to try it on purpose.
 - **Flight speed:** 1x/2x/4x in the pause menu for long legs. It drops to 1x on the ground, with the engine out, within 2.7 NM of your runway, or when ground within 2 NM ahead comes within 400 ft of your path (clouds don't count). After that it waits 10 s of clear flying before speeding up again.
