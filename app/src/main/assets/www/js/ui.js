@@ -388,6 +388,44 @@ FA.pitchUpKey = function () { return FA.Save.data.settings.pitchMode === 'pilot'
         function ch(dir) { d[2](dir); FA.Save.save(); val.textContent = d[1](); }
         return { el: el, left: function () { ch(-1); }, right: function () { ch(1); }, select: function () { ch(1); }, onFocus: function () { note.textContent = d[3]; } };
       });
+      // ---- check for updates (GitHub releases): check, then download and open the Fire TV installer
+      var upd = document.createElement('div'); upd.className = 'btn'; upd.style.marginTop = '6px'; upd.style.height = '48px';
+      rows.appendChild(upd);
+      var bridgeOK = !!(window.AndroidBridge && AndroidBridge.checkUpdate);
+      var U0 = this;
+      function updLabel() {
+        var r = U0.updState || {}, t = 'Check for updates', sub = 'You have ' + FA.version(), hint = 'Looks on GitHub for a newer version of Final Approach and installs it.';
+        if (!bridgeOK) { sub = 'Only on the Fire TV app'; }
+        else if (r.state === 'checking') { t = 'Checking for updates…'; sub = 'Asking GitHub'; }
+        else if (r.state === 'latest') { t = 'You\'re up to date'; sub = 'Version 1.0.' + r.current + ' is the newest'; }
+        else if (r.state === 'available') { t = 'Install version 1.0.' + r.latest; sub = (r.size ? (r.size / 1048576).toFixed(1) + ' MB · ' : '') + 'you have 1.0.' + r.current; hint = 'Press Select to download it. The Fire TV installer will open: choose Install, then Open. Your progress and settings are kept.'; }
+        else if (r.state === 'downloading') { t = 'Downloading… ' + (r.pct >= 0 ? r.pct + '%' : (r.got / 1048576).toFixed(1) + ' MB'); sub = 'Please wait'; }
+        else if (r.state === 'installing') { t = 'Opening the installer…'; sub = 'Choose Install, then Open'; hint = 'If the Fire TV asks, allow Final Approach to install apps (Settings > My Fire TV > Developer options > Install unknown apps), then try again.'; }
+        else if (r.state === 'permission') { t = 'Allow installs, then try again'; sub = 'Turn on Final Approach in the list'; hint = 'The Fire TV needs your permission for Final Approach to install updates. Turn it on in the screen that opened, come back, and press Select again.'; }
+        else if (r.state === 'error') { t = 'Couldn\'t check for updates'; sub = 'Press Select to try again'; hint = r.message || 'Something went wrong.'; }
+        upd.innerHTML = '<span>' + esc(t) + '</span><span class="sub">' + esc(sub) + '</span>';
+        return hint;
+      }
+      var updItem = { el: upd, onFocus: function () { note.textContent = updLabel(); },
+        select: function () {
+          if (!bridgeOK) return;
+          var r = U0.updState || {};
+          if (r.state === 'checking' || r.state === 'downloading') return;
+          if (r.state === 'available') {
+            var go = function () { U0.updState = { state: 'downloading', pct: 0, got: 0 }; updItem.onFocus(); AndroidBridge.installUpdate(); };
+            if (self.game && self.game.active) self.confirm('Install the update now?', 'Your current flight will end when the installer opens.', 'Install', 'Not now', function () { go(); });
+            else go();
+            return;
+          }
+          U0.updState = { state: 'checking' }; updItem.onFocus(); AndroidBridge.checkUpdate();
+        } };
+      s.items.push(updItem);
+      window.FA_update = function (r) { // answers from the Android side
+        U0.updState = r;
+        if (U0.cur === 'settings') { var foc = U0.screens.settings.items[U0.screens.settings.index] === updItem; var h = updLabel(); if (foc) note.textContent = h; }
+      };
+      updLabel();
+
       var reset = document.createElement('div'); reset.className = 'btn danger'; reset.style.marginTop = '6px'; reset.style.height = '48px';
       reset.innerHTML = '<span>Reset all progress</span><span class="sub">Achievements and stats</span>';
       rows.appendChild(reset);

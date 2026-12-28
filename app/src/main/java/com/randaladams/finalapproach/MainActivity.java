@@ -178,7 +178,28 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
 
+    private Updater updater;
+
+    private void sendUpdate(final String json) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() { if (web != null) web.evaluateJavascript("window.FA_update&&FA_update(" + json + ")", null); }
+        });
+    }
+
     private class Bridge {
+        @JavascriptInterface
+        public void checkUpdate() {
+            if (updater == null) updater = new Updater(MainActivity.this, new Updater.Sink() { public void send(String j) { sendUpdate(j); } });
+            updater.check();
+        }
+
+        @JavascriptInterface
+        public void installUpdate() {
+            if (updater == null) updater = new Updater(MainActivity.this, new Updater.Sink() { public void send(String j) { sendUpdate(j); } });
+            updater.install();
+        }
+
         @JavascriptInterface
         public boolean ttsAvailable() { return ttsReady; }
 
