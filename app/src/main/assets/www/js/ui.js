@@ -357,7 +357,7 @@ FA.pitchUpKey = function () { return FA.Save.data.settings.pitchMode === 'pilot'
         ['PITCH CONTROL', function () { return S.pitchMode === 'pilot' ? 'Pilot: Up = nose down' : 'Arcade: Up = nose up'; }, function () { S.pitchMode = S.pitchMode === 'pilot' ? 'arcade' : 'pilot'; },
           'Pilot style works like a real control stick: push forward (Up) to dive, pull back (Down) to climb. Arcade style flips it.'],
         ['FLIGHT ASSIST', function () { return S.assist ? 'On' : 'Off'; }, function () { S.assist = !S.assist; },
-          'With assist on, Left / Right set a bank that stays when you let go (it pauses at a 2-minute turn), turns hold your altitude, and you roll back to level to stop turning. Turn it off for a more hands-on feel.'],
+          'With assist on, holding climb raises the nose to the best climbing speed (about 65 kt) and won\'t stall. Left / Right set a bank that stays when you let go (it pauses at a 2-minute turn), turns hold your altitude, and you roll back to level to stop turning. Turn it off for a more hands-on feel.'],
         ['ENGINE VOLUME', function () { return S.volEngine + ' / 10'; }, function (d) { S.volEngine = FA.clamp(S.volEngine + d, 0, 10); self.A.setVolumes(S); },
           'The engine and propeller.'],
         ['ENVIRONMENT VOLUME', function () { return S.volEnv + ' / 10'; }, function (d) { S.volEnv = FA.clamp(S.volEnv + d, 0, 10); self.A.setVolumes(S); },

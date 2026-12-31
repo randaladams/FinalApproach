@@ -135,6 +135,7 @@ FA.version = function () {
 };
 FA.buildOf = function (v) { var m = /\.(\d+)$/.exec(v || ''); return m ? +m[1] : 0; };
 FA.CHANGES = [
+  { build: 25, items: ['Holding climb no longer stalls: it climbs at the best speed', 'More engine power: cruise throttle climbs about 500 ft a minute', 'Fuel tank 50% bigger'] },
   { build: 24, items: ['Settings > Check for updates: finds and installs new versions from GitHub'] },
   { build: 23, items: ['5 new missions (23 total): Touch-and-Go School, Peak Photographer, Highway Hero, Lost at Sea, Strip Hopper', 'Auto-flare now helps with engine-out landings too', 'New tower calls for the new missions'] },
   { build: 22, items: ['Look left and right out the side windows (tap Menu)', 'Every mission now explains its challenge'] },

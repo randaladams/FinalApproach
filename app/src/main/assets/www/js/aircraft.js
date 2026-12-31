@@ -6,7 +6,7 @@
   var V = FA.V, G = FA.G, D = FA.DEG;
   var KL = 0.0105, CL0 = 0.25, CLA = 4.6, CD0 = 0.028, KI = 0.07;
   var FLAP_CL = [0, 0.3, 0.55], FLAP_CD = [0, 0.012, 0.035], GEAR_CD = 0.012;
-  var TMAX = 3.4, VPROP = 112;
+  var TMAX = 4.0, VPROP = 112; // a little more than a real 172 so cruise power can still climb (the map's mountains are tall)
   var GEAR_H = 1.35, BELLY_H = 0.5;
 
   FA.PLANE = { vsClean: 26, vsFull: 22, vr: 24, vref: 32, vne: 84 };
@@ -62,7 +62,7 @@
     var dead = this.engineFailed || this.fuel <= 0;
     this.engine += ((dead ? 0 : this.throttle) - this.engine) * Math.min(1, dt * (dead ? 0.8 : 2.2));
     // fuel: a full tank lasts about 25 minutes at full power, 36 at cruise power, hours at idle
-    if (!dead) this.fuel = Math.max(0, this.fuel - dt * (0.12 + 0.88 * this.engine) / 1500 * (this.burn || 1));
+    if (!dead) this.fuel = Math.max(0, this.fuel - dt * (0.12 + 0.88 * this.engine) / 2250 * (this.burn || 1)); // full tank: ~37 min at full power, ~53 min at cruise
     this.flapPos += FA.clamp(this.flaps - this.flapPos, -dt * 0.6, dt * 0.6);
     if (this.onGround && !this.gearDown) this.gearDown = true; // can't retract on the ground
     this.gearPos = FA.clamp(this.gearPos + (this.gearDown ? dt : -dt) / 4, 0, 1);
@@ -135,7 +135,7 @@
         var base = cphi > 0.25 ? Math.cos(gamma) / Math.max(cphi, 0.5) : 0;
         // hands off: hold the trimmed airspeed (like a trimmed real plane); throttle then sets climb/descent
         var vsNow = this.stallSpeed();
-        if (Math.abs(ctl.pitch) > 0.05 || this.vtrim === undefined) this.vtrim = FA.clamp(Vsp, vsNow * 1.25, 75);
+        if (Math.abs(ctl.pitch) > 0.05 || this.vtrim === undefined) this.vtrim = FA.clamp(Vsp, vsNow * 1.3, 75);
         // Landing mode (gear down, below 500 ft): letting go holds the descent path instead of the speed,
         // so pulling the power back doesn't make the nose drop. In the last 25 ft it flares by itself.
         var approach = this.gearPos > 0.9 && this.agl < 150 && !this.engineFailed;
@@ -154,6 +154,16 @@
         } else if (!handsOff) this.turnHold = null;
         var auth = 1.0 + 2.0 * FA.clamp((Vsp - 35) / 35, 0, 1); // gentler at landing speeds, up to +3 g when fast
         var nz = base + spd + (ctl.pitch > 0 ? ctl.pitch * auth : ctl.pitch * 0.75 * auth);
+        // climb protection: holding climb raises the nose only until you're at a good climbing speed
+        // (about 1.25x stall), then holds that speed so all spare power goes into climbing instead of stalling
+        var vClimb = vsNow * 1.3;
+        this.dVs = (this.dVs || 0) + (((Vsp - (this.vspPrev || Vsp)) / Math.max(dt, 1e-3)) - (this.dVs || 0)) * Math.min(1, dt * 3); // smoothed speed change
+        this.vspPrev = Vsp;
+        if (ctl.pitch > 0 && !(approach && this.agl < 30)) {
+          var vLead = Vsp + FA.clamp(this.dVs, -6, 3) * 3; // where the speed is heading in ~3 s
+          var nzMax = base + FA.clamp((vLead - vClimb) * 0.08, this.agl < 30 ? -0.02 : -0.3, 3) - pathRate * Vsp / G * 0.8;
+          if (nz > nzMax) nz = nzMax;
+        }
         var flareH = FA.clamp(-this.vel[1] * 2.2, 8, 25); // start sooner when coming down fast
         if ((approach && this.throttle < 0.45 || this.engineFailed && !this.stalled) && this.agl < flareH && this.vel[1] < 1) { // auto-flare, also for a dead-stick landing
           // automatic flare: aim for a gently shallower path the closer the wheels get to the ground
@@ -162,7 +172,7 @@
         }
         var Vs = Math.max(Vsp, 8);
         var aCmd = (nz * G / (KL * rho * Vs * Vs) - CL0 - flapCL) / CLA;
-        aCmd = FA.clamp(aCmd, -10 * D, ctl.pitch > 0.6 ? as + 4 * D : as - 1.5 * D);
+        aCmd = FA.clamp(aCmd, -10 * D, as - 1.5 * D); // assist never pulls the wing past its stall angle
         qT = ((aCmd - alpha) * 4 + pathRate) * cc;
       } else {
         qT = ctl.pitch * 0.9 * cc + (3 * D - alpha) * 1.6 * cc + pathRate * 0.8 * cc;
